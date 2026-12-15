@@ -3,7 +3,7 @@ import CoreGraphics
 import Foundation
 import ScreenCaptureKit
 import Vision
-import ClearstepCore
+import DiveSkyCore
 
 enum WindowReader {
     struct Frame {
@@ -126,14 +126,14 @@ enum WindowReader {
     static func capture(app: DesktopApp, title: String?) async throws -> Frame {
         try Task.checkCancellation()
         guard CGPreflightScreenCaptureAccess() else {
-            throw DesktopError.unsupported("Allow Screen Recording for Clearstep, then try the window command again.")
+            throw DesktopError.unsupported("Allow Screen Recording for DiveSky, then try the window command again.")
         }
         let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
         let eligible = content.windows.filter { $0.owningApplication?.processID == app.id && $0.windowLayer == 0 }
         let exact = eligible.filter { title != nil && $0.title == title }
         let candidates = exact.isEmpty && (title?.isEmpty ?? true) ? eligible : exact
         guard candidates.count == 1, let window = candidates.first else {
-            throw DesktopError.unsupported("Clearstep could not uniquely identify the chosen window. Focus it or close similar windows.")
+            throw DesktopError.unsupported("DiveSky could not uniquely identify the chosen window. Focus it or close similar windows.")
         }
         return try await capture(window: window)
     }

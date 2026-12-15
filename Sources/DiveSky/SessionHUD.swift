@@ -31,7 +31,7 @@ final class SessionHUD {
         panel.level = .floating
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
         panel.animationBehavior = .none
-        panel.title = "Clearstep Session"
+        panel.title = "DiveSky Session"
         panel.contentView = NSHostingView(rootView: HUDContent(model: model).frame(width: size.width, height: size.height))
         window = panel
         return panel
@@ -63,7 +63,7 @@ private struct HUDContent: View {
                 Text(speaking ? model.transcript : model.status)
                     .font(.system(size: speaking ? 22 : 17, weight: .semibold))
                     .lineLimit(1).truncationMode(.middle)
-                Text(speaking ? model.status : model.target?.name ?? "Clearstep")
+                Text(speaking ? model.status : model.target?.name ?? "DiveSky")
                     .font(.system(size: 13))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
@@ -75,7 +75,7 @@ private struct HUDContent: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Stop session")
-            .help("Stop Clearstep and release the microphone")
+            .help("Stop DiveSky and release the microphone")
         }
         .padding(.horizontal, 18)
         .frame(height: 70)

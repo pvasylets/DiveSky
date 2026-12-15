@@ -2,16 +2,16 @@
 import PackageDescription
 
 let package = Package(
-    name: "Clearstep",
+    name: "DiveSky",
     platforms: [.macOS(.v26)],
     products: [
-        .executable(name: "Clearstep", targets: ["Clearstep"]),
-        .executable(name: "clearstep-bench", targets: ["ClearstepBench"]),
+        .executable(name: "DiveSky", targets: ["DiveSky"]),
+        .executable(name: "divesky-bench", targets: ["DiveSkyBench"]),
     ],
     targets: [
-        .target(name: "ClearstepCore"),
-        .executableTarget(name: "Clearstep", dependencies: ["ClearstepCore"]),
-        .executableTarget(name: "ClearstepBench", dependencies: ["ClearstepCore"]),
-        .testTarget(name: "ClearstepTests", dependencies: ["ClearstepCore", "Clearstep"]),
+        .target(name: "DiveSkyCore"),
+        .executableTarget(name: "DiveSky", dependencies: ["DiveSkyCore"]),
+        .executableTarget(name: "DiveSkyBench", dependencies: ["DiveSkyCore"]),
+        .testTarget(name: "DiveSkyTests", dependencies: ["DiveSkyCore", "DiveSky"]),
     ]
 )

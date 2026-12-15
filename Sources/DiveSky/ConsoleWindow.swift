@@ -1,5 +1,5 @@
 import AppKit
-import ClearstepCore
+import DiveSkyCore
 import SwiftUI
 
 struct ConsoleWindow: View {
@@ -84,7 +84,7 @@ struct ConsoleWindow: View {
                 .frame(width: 50, height: 50)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text("Clearstep").font(.title2.bold())
+                Text("DiveSky").font(.title2.bold())
                 Text("Voice control for your Mac").font(.subheadline).foregroundStyle(.secondary)
             }
             Spacer(minLength: 4)
@@ -356,7 +356,7 @@ struct ConsoleWindow: View {
 
     private var settings: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("Clearstep settings").font(.title2.bold())
+            Text("DiveSky settings").font(.title2.bold())
             LabeledContent("Accessibility") {
                 if model.trusted {
                     Label("Enabled", systemImage: "checkmark.circle")
@@ -399,7 +399,7 @@ struct ConsoleWindow: View {
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             } else {
                 TextField("Downloaded Ollama model", text: $model.ollamaModel)
-                    .help("Clearstep contacts the Ollama server on 127.0.0.1")
+                    .help("DiveSky contacts the Ollama server on 127.0.0.1")
                 Toggle("Include window images", isOn: $model.allowVision)
                     .help("Requires Screen Recording access and an Ollama vision model")
             }

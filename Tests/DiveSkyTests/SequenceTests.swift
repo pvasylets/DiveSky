@@ -1,6 +1,6 @@
-import ClearstepCore
+import DiveSkyCore
 import Testing
-@testable import Clearstep
+@testable import DiveSky
 
 @MainActor
 @Test func stopDuringBatchPreventsFurtherDispatch() async throws {

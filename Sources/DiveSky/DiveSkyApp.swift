@@ -3,13 +3,13 @@ import Carbon
 import SwiftUI
 
 @main
-struct ClearstepApp: App {
+struct DiveSkyApp: App {
     @State private var model = ConsoleModel()
     @State private var hotKey = GlobalHotKey()
     @State private var hud = SessionHUD()
 
     var body: some Scene {
-        Window("Clearstep", id: "console") {
+        Window("DiveSky", id: "console") {
             ConsoleWindow(model: model, hotKey: hotKey, hud: hud)
         }
         .defaultSize(width: 720, height: 590)
@@ -33,7 +33,7 @@ struct ClearstepApp: App {
             }
         }
 
-        MenuBarExtra("Clearstep", systemImage: model.busy ? "waveform.path" : "cursorarrow.rays") {
+        MenuBarExtra("DiveSky", systemImage: model.busy ? "waveform.path" : "cursorarrow.rays") {
             MenuContent(model: model)
         }
     }
@@ -44,14 +44,14 @@ private struct MenuContent: View {
     let model: ConsoleModel
 
     var body: some View {
-        Button("Open Clearstep") {
+        Button("Open DiveSky") {
             NSApp.activate()
             openWindow(id: "console")
         }
         Button("Stop", action: model.stop)
             .disabled(!model.busy && !model.voiceSession)
         Divider()
-        Button("Quit Clearstep") { NSApp.terminate(nil) }
+        Button("Quit DiveSky") { NSApp.terminate(nil) }
     }
 }
 

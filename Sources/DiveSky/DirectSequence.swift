@@ -1,4 +1,4 @@
-import ClearstepCore
+import DiveSkyCore
 
 /// Keep pacing and takeover checks in the same loop that performs the actions.
 @MainActor

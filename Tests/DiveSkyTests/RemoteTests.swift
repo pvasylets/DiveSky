@@ -1,7 +1,7 @@
 import Foundation
-import ClearstepCore
+import DiveSkyCore
 import Testing
-@testable import Clearstep
+@testable import DiveSky
 
 @Test func requestScopesCredentialsAndImagesToOneProvider() throws {
     for provider in [PlannerBackend.openAI, .anthropic] {

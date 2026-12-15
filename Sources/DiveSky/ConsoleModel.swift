@@ -1,6 +1,6 @@
 import AppKit
 import ApplicationServices
-import ClearstepCore
+import DiveSkyCore
 import Foundation
 import Observation
 
@@ -175,7 +175,7 @@ final class ConsoleModel {
         if CGRequestScreenCaptureAccess() {
             setStatus("Screen Recording is ready.")
         } else {
-            setStatus("Enable Clearstep under Screen & System Audio Recording in System Settings.")
+            setStatus("Enable DiveSky under Screen & System Audio Recording in System Settings.")
         }
     }
 

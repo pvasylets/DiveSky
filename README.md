@@ -1,12 +1,12 @@
 # DiveSky
 
-Voice control for macOS, inspired by [OpenAI’s Skydive](https://openai.com/index/meet-skydive/). DiveSky is an independent open-source developer preview. The native app is called **Clearstep**.
+Voice control for macOS, inspired by [OpenAI’s Skydive](https://openai.com/index/meet-skydive/). DiveSky is an independent open-source developer preview.
 
-[![Clearstep hearing a direction with 2048 open in Opera Air](docs/demo.jpg)](https://github.com/pvasylets/DiveSky/releases/download/v0.1.0/DiveSky-Opera.mp4)
+[![DiveSky — control your Mac by voice](docs/DiveSky.gif)](https://github.com/pvasylets/DiveSky/releases/download/v0.1.1/DiveSky.mp4)
 
-[Watch the 17-second recording with sound](https://github.com/pvasylets/DiveSky/releases/download/v0.1.0/DiveSky-Opera.mp4) · [Test results](docs/verification.md) · [Design](docs/architecture.md)
+**[Watch the launch film with sound · 25s](https://github.com/pvasylets/DiveSky/releases/download/v0.1.1/DiveSky.mp4)** · [Uncut Opera demo · 17s](https://github.com/pvasylets/DiveSky/releases/download/v0.1.0/DiveSky-Opera.mp4) · [Test results](docs/verification.md) · [Design](docs/architecture.md)
 
-Seven spoken moves and a stop in one take. The Mac microphone picked up a synthetic voice. Speech recognition, command parsing and dispatch ran locally. Clearstep sent ordinary arrow keys to Opera Air. The [game by Gabriele Cirulli](https://play2048.co/) runs in the browser.
+Seven spoken moves and a stop in one take. The Mac microphone picked up a synthetic voice. Speech recognition, command parsing and dispatch ran locally. DiveSky sent ordinary arrow keys to Opera Air. The [game by Gabriele Cirulli](https://play2048.co/) runs in the browser.
 
 ## Build and run
 
@@ -18,11 +18,11 @@ cd DiveSky
 ./script/build_and_run.sh
 ```
 
-This launches `dist/Clearstep.app`. The build uses ad hoc signing by default. To retain a stable identity across builds, set `CLEARSTEP_SIGN_IDENTITY` to an existing Apple Development identity. After an ad hoc rebuild, macOS may still show enabled permissions for the old binary. If access fails, remove the old entry in Privacy & Security, add the current app and follow any restart prompt.
+This launches `dist/DiveSky.app`. The build uses ad hoc signing by default. To retain a stable identity across builds, set `DIVESKY_SIGN_IDENTITY` to an existing Apple Development identity. After an ad hoc rebuild, macOS may still show enabled permissions for the old binary. If access fails, remove the old entry in Privacy & Security, add the current app and follow any restart prompt.
 
 ## Try it in a minute
 
-1. Type `Open Calculator` and press **⌘Return**. Calculator becomes the target. Grant **Accessibility** in Clearstep settings to operate other apps. Try `Show controls`.
+1. Type `Open Calculator` and press **⌘Return**. Calculator becomes the target. Grant **Accessibility** in DiveSky settings to operate other apps. Try `Show controls`.
 2. Select **Speak**, allow Microphone and Speech Recognition and say “Computer, open 2048”. Keep the game in front. Say “Computer, move right”, pause, then “Computer, move down”.
 3. Say “Stop” or press **⇧⌘.** to stop listening and cancel pending work. **⌥⌘.** starts a voice session targeting the frontmost app, or ends the active session.
 
@@ -34,7 +34,7 @@ Speech requires on-device recognition assets for your chosen language. In a quie
 | `Scroll down`, `press tab`, `left down right up` | Sends input to the selected app. |
 | `Click Continue` | Looks for a matching Accessibility control. Names depend on the app language. |
 | `Read window`, `click text Continue` | Uses local OCR on the selected window. |
-| `Open TextEdit then new document then type Hello from Clearstep` | Chains explicit steps. Dictation takes the rest of the command literally. If a window loads slowly, run the steps separately. |
+| `Open TextEdit then new document then type Hello from DiveSky` | Chains explicit steps. Dictation takes the rest of the command literally. If a window loads slowly, run the steps separately. |
 
 Direct sequences are limited to 12 steps. Press **⌥⌘1** or **⌥⌘2** to change console size. In Russian speech mode try “Компьютер, влево затем вниз”.
 
@@ -48,7 +48,7 @@ OLLAMA_NO_CLOUD=1 ollama serve
 ollama pull qwen3-vl:2b
 ```
 
-If a server is already running, check its settings first. Select **Ollama**, enter `qwen3-vl:2b` and enable **Include window images** for visual questions like “What is the score?”. Clearstep connects to `127.0.0.1:11434`. Use downloaded weights and keep cloud features disabled on that server. After setup, `./script/Start\ Local.command` can start an installed Ollama CLI and open the built app.
+If a server is already running, check its settings first. Select **Ollama**, enter `qwen3-vl:2b` and enable **Include window images** for visual questions like “What is the score?”. DiveSky connects to `127.0.0.1:11434`. Use downloaded weights and keep cloud features disabled on that server. After setup, `./script/Start\ Local.command` can start an installed Ollama CLI and open the built app.
 
 **OpenAI** and **Anthropic** are optional remote planners. Enter a session key in Settings or supply `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` in the app process environment. Never commit credentials. Before each remote planning request, review the goal, app, control labels, recent steps and optional image. **Send once** shares this context with the selected provider. API fees and provider data policies apply.
 
@@ -56,7 +56,7 @@ Model actions require review. Check the target and proposed text or coordinates 
 
 ## Privacy and limitations
 
-Screen Recording is required for OCR, optional images and the optional **Measure window changes after arrows and scrolling** diagnostic. The diagnostic compares frames for up to 800 ms after dispatch. Any animation may trigger it. Clearstep keeps captures in memory. An enabled local vision planner receives the selected window, including browser chrome. Remote image sharing requires separate opt-in and review. Activity can include sensitive text. Clear it after use.
+Screen Recording is required for OCR, optional images and the optional **Measure window changes after arrows and scrolling** diagnostic. The diagnostic compares frames for up to 800 ms after dispatch. Any animation may trigger it. DiveSky keeps captures in memory. An enabled local vision planner receives the selected window, including browser chrome. Remote image sharing requires separate opt-in and review. Activity can include sensitive text. Clear it after use.
 
 Support varies by app. A successful input dispatch does not prove that the intended action occurred. Browser controls can be sparse. Mail, calendar and map workflows depend on visible UI and have no dedicated integrations.
 
@@ -64,10 +64,10 @@ Support varies by app. A successful input dispatch does not prove that the inten
 
 ```sh
 swift test
-swift run -c release clearstep-bench
+swift run -c release divesky-bench
 ./script/build_and_run.sh --verify
 # Optional real model tests with a running local server
-CLEARSTEP_TEXT_MODEL=qwen3-vl:2b CLEARSTEP_VISION_MODEL=qwen3-vl:2b swift test
+DIVESKY_TEXT_MODEL=qwen3-vl:2b DIVESKY_VISION_MODEL=qwen3-vl:2b swift test
 ```
 
 Contributions are welcome. Try a short command in another app or language and [open an issue](https://github.com/pvasylets/DiveSky/issues) with your macOS version, exact phrase, expected result and observed behavior. Use a disposable document and omit private text, keys and screenshots. Reproducible tests for interrupted commands and unexpected focus changes are especially useful.

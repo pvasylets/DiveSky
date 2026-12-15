@@ -1,4 +1,4 @@
-import ClearstepCore
+import DiveSkyCore
 import Foundation
 import FoundationModels
 

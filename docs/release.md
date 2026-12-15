@@ -1,4 +1,4 @@
-# DiveSky 0.1.0 developer preview
+# DiveSky 0.1.1 developer preview
 
 ## Repository description
 
@@ -10,7 +10,9 @@ Local-first macOS voice control with native Accessibility actions, on-device spe
 
 ## Release notes
 
-The first developer preview runs on Apple silicon with macOS 26. Start a session from the console or the menu shortcut, open a website by voice, and steer the active window with short spoken instructions. A floating transcript and live microphone meter follow the session. Use the stop shortcut to cancel pending work.
+[Watch the launch film](https://github.com/pvasylets/DiveSky/releases/download/v0.1.1/DiveSky.mp4). This release uses the name DiveSky throughout the app, the build scripts and the documentation. It retains the original bundle identifier.
+
+The developer preview runs on Apple silicon with macOS 26. Start a session from the console or the menu shortcut, open a website by voice, and steer the active window with short spoken instructions. A floating transcript and live microphone meter follow the session. Use the stop shortcut to cancel pending work.
 
 - Combine up to 12 explicit steps. Dictated text stays literal.
 - Inspect named controls or read a selected window with Vision.

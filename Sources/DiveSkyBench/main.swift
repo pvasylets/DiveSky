@@ -1,4 +1,4 @@
-import ClearstepCore
+import DiveSkyCore
 import Foundation
 
 let controls = (1...120).map { Control(id: $0, role: "AXButton", name: "Action \($0)") }

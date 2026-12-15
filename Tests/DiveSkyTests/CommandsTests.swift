@@ -1,5 +1,5 @@
 import Foundation
-import ClearstepCore
+import DiveSkyCore
 import Testing
 
 @Test func directCommandsPreserveTextAndSupportRussian() {

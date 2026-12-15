@@ -4,7 +4,7 @@ source_png="$1"
 destination="$2"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
-icons="$work/Clearstep.iconset"
+icons="$work/DiveSky.iconset"
 mkdir -p "$icons"
 for points in 16 32 128 256 512; do
   for scale in 1 2; do

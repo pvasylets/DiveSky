@@ -1,6 +1,6 @@
 import AppKit
 import ApplicationServices
-import ClearstepCore
+import DiveSkyCore
 
 struct DesktopApp: Identifiable, Hashable, Sendable {
     let id: pid_t
@@ -26,7 +26,7 @@ enum DesktopError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .permission: "Allow Clearstep in Accessibility, then try the command again."
+        case .permission: "Allow DiveSky in Accessibility, then try the command again."
         case .closed: "The target app closed. Choose a running app."
         case .noTarget: "Choose an app to control or run Open with an app name."
         case .foreground: "Focus moved to another app. Run the command again when ready."

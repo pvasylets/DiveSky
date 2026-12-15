@@ -15,7 +15,7 @@ The reference is [Zico's OpenDive recording](https://x.com/zicojiao/status/21328
 
 [Apple Accessibility API](https://developer.apple.com/documentation/applicationservices/axuielement_h), [ScreenCaptureKit filters](https://developer.apple.com/documentation/screencapturekit/sccontentfilter), [Apple on-device model availability](https://developer.apple.com/documentation/foundationmodels/detecting-available-apple-foundation-models), [Ollama structured outputs](https://docs.ollama.com/capabilities/structured-outputs).
 
-OpenDive uses a persistent Gemini Live connection for voice, window images and captions. This approach supports broader interpretation and incurs network and inference time. Clearstep uses a local path for common commands and keeps screenshots out of that path. The current model path makes a request for each proposed action and is intended for bounded tasks.
+OpenDive uses a persistent Gemini Live connection for voice, window images and captions. This approach supports broader interpretation and incurs network and inference time. DiveSky uses a local path for common commands and keeps screenshots out of that path. The current model path makes a request for each proposed action and is intended for bounded tasks.
 
 ## End-to-end comparison
 

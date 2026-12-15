@@ -1,8 +1,10 @@
 # Verification
 
-The 0.1.0 preview built from a clean source export on an Apple silicon Mac running macOS 26.6.2 with Xcode 27.3 and Swift 6.4.4. The staged app passed local signature verification. All 22 Swift tests passed with both Ollama test variables set to qwen3-vl:2b. Two model tests are optional in a default run.
+The 0.1.1 preview built from a clean source export on an Apple silicon Mac running macOS 26.6.2 with Xcode 27.3 and Swift 6.4.4. The staged app passed local signature verification. All 22 Swift tests passed with both Ollama test variables set to qwen3-vl:2b. Two model tests are optional in a default run.
 
 ## Recording
+
+The [launch film](https://github.com/pvasylets/DiveSky/releases/download/v0.1.1/DiveSky.mp4) adds a rendered title, an end card and original sound design to the 0.1.0 recording. The floating speech panel is enlarged from the same frames for smaller screens. The game and commands retain their original timing.
 
 The [Opera Air demo](https://github.com/pvasylets/DiveSky/releases/download/v0.1.0/DiveSky-Opera.mp4) shows one uninterrupted session on [play2048.co](https://play2048.co/), by Gabriele Cirulli. Right, down, left, up, right, down, left. The board changed after each move and the score rose from 48 to 76. “Stop” ended the session. A [synthetic voice](https://huggingface.co/rhasspy/piper-voices/blob/main/en/en_US/ljspeech/high/MODEL_CARD) played through the speakers into the Mac microphone. The same clean audio was aligned to the recorded meter to avoid publishing room audio. The toolbar profile image is masked. There are no cuts between commands or speed changes.
 

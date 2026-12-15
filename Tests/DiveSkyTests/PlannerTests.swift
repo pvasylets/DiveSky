@@ -1,8 +1,8 @@
 import AppKit
-import ClearstepCore
+import DiveSkyCore
 import Foundation
 import Testing
-@testable import Clearstep
+@testable import DiveSky
 
 @Test func rejectsCloudModelsBeforeOpeningConnection() async {
     for name in ["remote:cloud", "remote-cloud", "bad name"] {
@@ -13,9 +13,9 @@ import Testing
 }
 
 @MainActor
-@Test(.enabled(if: ProcessInfo.processInfo.environment["CLEARSTEP_TEXT_MODEL"] != nil))
+@Test(.enabled(if: ProcessInfo.processInfo.environment["DIVESKY_TEXT_MODEL"] != nil))
 func localPlannerChoosesAnObservedButton() async throws {
-    let model = try #require(ProcessInfo.processInfo.environment["CLEARSTEP_TEXT_MODEL"])
+    let model = try #require(ProcessInfo.processInfo.environment["DIVESKY_TEXT_MODEL"])
     let controls = [Control(id: 1, role: "AXButton", name: "Green"),
                     Control(id: 2, role: "AXButton", name: "Blue")]
     let step = try await LocalPlanner().next(goal: "Click the Blue button.", app: "Color chooser",
@@ -28,9 +28,9 @@ func localPlannerChoosesAnObservedButton() async throws {
 }
 
 @MainActor
-@Test(.enabled(if: ProcessInfo.processInfo.environment["CLEARSTEP_VISION_MODEL"] != nil))
+@Test(.enabled(if: ProcessInfo.processInfo.environment["DIVESKY_VISION_MODEL"] != nil))
 func localPlannerReadsSyntheticImage() async throws {
-    let model = try #require(ProcessInfo.processInfo.environment["CLEARSTEP_VISION_MODEL"])
+    let model = try #require(ProcessInfo.processInfo.environment["DIVESKY_VISION_MODEL"])
     let image = NSImage(size: NSSize(width: 480, height: 320), flipped: false) { rect in
         NSColor.white.setFill()
         rect.fill()

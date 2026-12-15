@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
-runtime="$HOME/Library/Application Support/Clearstep/Ollama"
+runtime="$HOME/Library/Application Support/DiveSky/Ollama"
 if curl -fsS --noproxy '*' -o /dev/null --max-time 2 http://127.0.0.1:11434/api/version; then
   echo 'An Ollama server already listens on this Mac.'
 else
@@ -25,11 +25,11 @@ else
   done
   kill -0 "$server"
 fi
-if [[ ! -x "$root/dist/Clearstep.app/Contents/MacOS/Clearstep" ]]; then
+if [[ ! -x "$root/dist/DiveSky.app/Contents/MacOS/DiveSky" ]]; then
   "$root/script/build_and_run.sh" --build-only
 fi
-/usr/bin/open "$root/dist/Clearstep.app"
+/usr/bin/open "$root/dist/DiveSky.app"
 if [[ -n "${server:-}" ]]; then
-  echo 'Clearstep is ready. Press Control-C in this window to stop the local model server.'
+  echo 'DiveSky is ready. Press Control-C in this window to stop the local model server.'
   wait "$server"
 fi
