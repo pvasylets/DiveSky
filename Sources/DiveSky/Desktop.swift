@@ -43,6 +43,15 @@ enum DesktopError: LocalizedError {
     }
 }
 
+/// Keep the AX object on the desktop actor. The value also records tab
+/// metadata because browsers often reuse their window object across tabs.
+struct WindowIdentity<Element: Equatable>: Equatable {
+    let pid: pid_t
+    let element: Element
+    let title: String?
+    let document: String?
+}
+
 actor Desktop {
     private struct Entry {
         let control: Control
@@ -52,7 +61,7 @@ actor Desktop {
 
     private struct Observation {
         let pid: pid_t
-        let window: AXUIElement?
+        let window: WindowIdentity<AXUIElement>?
         let focused: AXUIElement?
         let entries: [Entry]
     }
@@ -65,6 +74,37 @@ actor Desktop {
         "AXCheckBox", "AXRadioButton", "AXLink", "AXTab", "AXDisclosureTriangle",
         "AXTextField", "AXTextArea", "AXComboBox", "AXSearchField", "AXIncrementor",
     ]
+
+    private typealias Window = WindowIdentity<AXUIElement>
+    private var pinned: Window?
+
+    private func identity(_ target: DesktopApp) -> Window? {
+        let app = AXUIElementCreateApplication(target.id)
+        guard let window = readElement(app, kAXFocusedWindowAttribute)
+            ?? readElement(app, kAXMainWindowAttribute) else { return nil }
+        return Window(pid: target.id, element: window, title: read(window, kAXTitleAttribute),
+                      document: read(window, kAXDocumentAttribute))
+    }
+
+    /// The console serializes runs. Each run must establish its own anchor.
+    func pin(_ target: DesktopApp, expectingNewDocument: Bool = false) async throws {
+        try checkPermission(target)
+        let deadline = ContinuousClock.now + .seconds(1)
+        repeat {
+            try Task.checkCancellation()
+            if let current = identity(target), !expectingNewDocument || current != pinned {
+                pinned = current
+                return
+            }
+            try await Task.sleep(for: .milliseconds(40))
+        } while ContinuousClock.now < deadline
+        throw DesktopError.window
+    }
+
+    func validateWindow(_ target: DesktopApp) throws {
+        try checkPermission(target)
+        guard let pinned, identity(target) == pinned else { throw DesktopError.stale }
+    }
 
     func windowTitle(_ target: DesktopApp) throws -> String? {
         try checkPermission(target)
@@ -80,9 +120,9 @@ actor Desktop {
         let clock = ContinuousClock()
         let start = clock.now
         let app = AXUIElementCreateApplication(target.id)
-        let window = readElement(app, kAXFocusedWindowAttribute)
-            ?? readElement(app, kAXMainWindowAttribute)
-        let title: String? = window.flatMap { read($0, kAXTitleAttribute) }
+        let anchor = identity(target)
+        let window = anchor?.element
+        let title = anchor?.title
         let menuBar = readElement(app, kAXMenuBarAttribute)
         let focused = readElement(app, kAXFocusedUIElementAttribute)
         var entries: [Entry] = []
@@ -121,7 +161,8 @@ actor Desktop {
             }
         }
 
-        observation = Observation(pid: target.id, window: window, focused: focused, entries: entries)
+        guard identity(target) == anchor else { throw DesktopError.stale }
+        observation = Observation(pid: target.id, window: anchor, focused: focused, entries: entries)
         return DesktopSnapshot(controls: entries.map(\.control), title: title,
                                elapsed: Timing.milliseconds(start.duration(to: clock.now)))
     }
@@ -137,15 +178,15 @@ actor Desktop {
     }
 
     func perform(_ action: Action, control: Control?, on target: DesktopApp,
-                 revalidateFocus: Bool) throws {
-        try Task.checkCancellation()
+                 revalidateFocus: Bool, inputGuard: InputGuard) throws {
+        try inputGuard.check()
         try checkPermission(target)
         try requireForeground(target)
         let app = AXUIElementCreateApplication(target.id)
+        try validateWindow(target)
         if revalidateFocus {
             guard let observation, observation.pid == target.id,
-                  sameWindow(observation.window, readElement(app, kAXFocusedWindowAttribute)
-                             ?? readElement(app, kAXMainWindowAttribute)),
+                  let window = observation.window, identity(target) == window,
                   sameWindow(observation.focused, readElement(app, kAXFocusedUIElementAttribute))
             else { throw DesktopError.stale }
         }
@@ -155,11 +196,10 @@ actor Desktop {
             guard let observation, observation.pid == target.id,
                   let control,
                   let saved = observation.entries.first(where: { $0.control == control }),
-                  sameWindow(observation.window, readElement(app, kAXFocusedWindowAttribute)
-                              ?? readElement(app, kAXMainWindowAttribute)),
+                  let window = observation.window, identity(target) == window,
                   let current = entry(for: saved.element, id: control.id),
                   current.control == control, current.action == saved.action else { throw DesktopError.stale }
-            try Task.checkCancellation()
+            try inputGuard.check()
             try requireForeground(target)
             if let action = saved.action {
                 try validate(AXUIElementPerformAction(saved.element, action as CFString))
@@ -173,9 +213,10 @@ actor Desktop {
                   (read(field, kAXSubroleAttribute) as String?) != "AXSecureTextField" else { throw DesktopError.focus }
             var settable = DarwinBoolean(false)
             let attribute = kAXSelectedTextAttribute as CFString
-            try Task.checkCancellation()
+            try inputGuard.check()
             try requireForeground(target)
             if AXUIElementIsAttributeSettable(field, attribute, &settable) == .success, settable.boolValue {
+                try inputGuard.check()
                 try validate(AXUIElementSetAttributeValue(field, attribute, text as CFString))
             } else {
                 let units = Array(text.utf16)
@@ -185,7 +226,7 @@ actor Desktop {
                 // Unicode events have a limited payload. Break on complete
                 // characters so surrogate pairs are never split between events.
                 for character in text {
-                    try Task.checkCancellation()
+                    try inputGuard.check()
                     try requireForeground(target)
                     guard sameWindow(field, readElement(app, kAXFocusedUIElementAttribute)) else {
                         throw DesktopError.focus
@@ -204,8 +245,10 @@ actor Desktop {
             }
         case .key(let key):
             let (code, flags) = keyEvent(key)
+            try inputGuard.check()
             try sendKey(code, flags: flags, pid: target.id)
         case .scroll(let direction):
+            try inputGuard.check()
             try sendKey(direction == .up ? 116 : 121, flags: [], pid: target.id)
         case .open, .visit, .pressText, .point, .gesture, .inspect, .readWindow: break
         }
@@ -213,7 +256,8 @@ actor Desktop {
 
     private func checkPermission(_ target: DesktopApp) throws {
         guard AXIsProcessTrusted() else { throw DesktopError.permission }
-        guard NSRunningApplication(processIdentifier: target.id)?.isTerminated == false else {
+        guard let app = NSRunningApplication(processIdentifier: target.id),
+              !app.isTerminated, app.bundleIdentifier == target.bundle else {
             throw DesktopError.closed
         }
         AXUIElementSetMessagingTimeout(system, 0.18)

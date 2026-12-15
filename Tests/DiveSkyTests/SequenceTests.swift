@@ -23,10 +23,31 @@ import Testing
 @Test func manualTakeoverPreventsNextAction() async throws {
     var sent: [Action] = []
     do {
-        try await DirectSequence.send([.key(.right), .key(.up)], stillInControl: { false }) { _, action in
+        try await DirectSequence.send([.key(.right), .key(.up)], stillInControl: { sent.isEmpty }) { _, action in
             sent.append(action)
         }
         Issue.record("The batch continued after manual input")
     } catch DesktopError.intervened {}
     #expect(sent == [.key(.right)])
+}
+
+@MainActor
+@Test func takeoverBeforeDispatchStopsTheFirstAction() async {
+    await #expect(throws: DesktopError.self) {
+        try await DirectSequence.send([.type("draft")], stillInControl: { false }) { _, _ in
+            Issue.record("Input escaped into a changed target")
+        }
+    }
+}
+
+@Test func tabDocumentTitleWindowAndProcessArePartOfTheAnchor() {
+    func window(_ id: Int = 1, pid: Int32 = 8, title: String = "Search", document: String? = "a") -> WindowIdentity<Int> {
+        WindowIdentity(pid: pid, element: id, title: title, document: document)
+    }
+    #expect(window() == window())
+    #expect(window() != window(2))
+    #expect(window() != window(pid: 9))
+    #expect(window() != window(title: "Settings"))
+    #expect(window() != window(document: "b"))
+    #expect(window() != window(document: nil))
 }

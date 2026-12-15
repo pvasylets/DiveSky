@@ -350,6 +350,7 @@ final class ConsoleModel {
     }
 
     private func start(_ command: Queued) {
+        let inputGuard = InputGuard()
         let origin = NSWorkspace.shared.frontmostApplication?.processIdentifier
         busy = true
         elapsed = nil
@@ -372,17 +373,18 @@ final class ConsoleModel {
                 }
             }
             do {
+                try inputGuard.check()
                 if let actions = command.direct {
                     var destination = selected
                     var remaining = actions[...]
                     if case .open(let name) = actions.first {
                         let app: DesktopApp
                         do {
-                            app = try await open(name)
+                            app = try await AppLauncher.open(name)
                         } catch DesktopError.unsupported where selected != nil && actions.count == 1 && name.contains(" ") {
                             // Requests such as “Open the email from Lia” refer to content within the target.
                             guard let selected else { throw DesktopError.noTarget }
-                            if includeFrame { try await activate(selected, from: origin) }
+                            if includeFrame { try await AppLauncher.activate(selected, from: origin) }
                             try await executePlan(command.query, on: selected, startTime: startTime, spokenAt: command.spokenAt)
                             return
                         }
@@ -393,7 +395,7 @@ final class ConsoleModel {
                         destination = app
                         remaining.removeFirst()
                     } else if case .visit(let url) = actions.first {
-                        let app = try await visit(url, using: selected)
+                        let app = try await AppLauncher.visit(url, using: selected)
                         chooseAfterOpen(app)
                         append("Opened \(url.host ?? "website")", app.name)
                         setStatus("Opened in \(app.name).")
@@ -403,23 +405,32 @@ final class ConsoleModel {
                     }
                     guard !remaining.isEmpty else { return }
                     guard let selected = destination else { throw DesktopError.noTarget }
-                    let physicalInput = desktopInputStamp()
+                    if remaining.first != .inspect && remaining.first != .readWindow || remaining.count > 1 {
+                        try await desktop.pin(selected)
+                    }
                     let scroll = remaining.contains { if case .scroll = $0 { return true }; return false }
                     let measuring = measureChanges && (scroll || CommandParser.spokenDirections(command.query) != nil)
                     let baseline: WindowReader.Frame?
                     if measuring {
-                        try await activate(selected, from: origin)
+                        try await AppLauncher.activate(selected, from: origin)
                         let title = try await desktop.windowTitle(selected)
                         baseline = try await WindowReader.capture(app: selected, title: title)
-                        guard desktopInputStamp() <= physicalInput + 0.025 else { throw DesktopError.intervened }
+                        guard inputGuard.unchanged else { throw DesktopError.intervened }
                     } else { baseline = nil }
                     var probe: Task<Double?, Never>?
                     defer { probe?.cancel() }
+                    var previous: Action?
                     try await DirectSequence.send(remaining, stillInControl: {
-                        desktopInputStamp() <= physicalInput + 0.025
+                        inputGuard.unchanged
                     }) { index, action in
+                        if previous == .key(.newDocument) {
+                            try await desktop.pin(selected, expectingNewDocument: true)
+                        } else if remaining.count > 1 {
+                            try await desktop.validateWindow(selected)
+                        }
+                        previous = action
                         try await execute(action, on: selected, planned: false,
-                                          activationOrigin: index == 0 && remaining.count == actions.count ? origin : nil)
+                                          inputGuard: inputGuard, activationOrigin: index == 0 && remaining.count == actions.count ? origin : nil)
                         markFirstAction(startTime, spokenAt: command.spokenAt)
                         if let baseline, index == 0 {
                             let ended = command.spokenAt ?? startTime
@@ -442,7 +453,7 @@ final class ConsoleModel {
                 } else {
                     guard let selected else { throw DesktopError.noTarget }
                     if includeFrame {
-                        try await activate(selected, from: origin)
+                        try await AppLauncher.activate(selected, from: origin)
                     }
                     try await executePlan(command.query, on: selected, startTime: startTime, spokenAt: command.spokenAt)
                 }
@@ -454,13 +465,6 @@ final class ConsoleModel {
                 setStatus(error.localizedDescription, error: true)
             }
         }
-    }
-
-    private func desktopInputStamp() -> TimeInterval {
-        let types: [CGEventType] = [.keyDown, .mouseMoved, .leftMouseDown, .rightMouseDown, .scrollWheel]
-        let newest = types.map { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: $0) }
-            .min() ?? 0
-        return ProcessInfo.processInfo.systemUptime - newest
     }
 
     private func markFirstAction(_ start: ContinuousClock.Instant, spokenAt: ContinuousClock.Instant?) {
@@ -484,10 +488,12 @@ final class ConsoleModel {
         let key = providerKey
         if backend.isRemote && key.isEmpty { throw DesktopError.unsupported("Enter an API key in Settings.") }
         let usesImages = includeFrame
+        try await desktop.pin(app)
         var sent: [String] = []
         for _ in 0..<8 {
             guard backend == plannerBackend else { throw CancellationError() }
             try Task.checkCancellation()
+            try await desktop.validateWindow(app)
             let snapshot = try await desktop.inspect(app)
             controls = snapshot.controls
             setStatus("Planning the next action…")
@@ -509,14 +515,14 @@ final class ConsoleModel {
                 guard allowed, plannerBackend == backend, image == nil || includeFrame else { throw CancellationError() }
                 try Task.checkCancellation()
             }
-            let lastInput = desktopInputStamp()
+            let lastInput = InputGuard()
             switch try await planner.next(goal: goal, app: app.name, controls: observedControls, steps: sent,
                                           backend: backend, ollamaModel: model, image: image, apiKey: key) {
             case .action(let action):
                 guard !CommandParser.readOnly(goal) else {
                     throw DesktopError.unsupported("The model proposed an action for a question. No input was sent.")
                 }
-                guard desktopInputStamp() <= lastInput + 0.025 else { throw DesktopError.intervened }
+                try lastInput.check()
                 let description: String
                 if case .press(let selector) = action {
                     description = try await desktop.resolve(selector, on: app, rescan: false).name
@@ -526,7 +532,7 @@ final class ConsoleModel {
                 guard sent.last != description else {
                     throw DesktopError.unsupported("The planner repeated an action. Inspect the result before continuing.")
                 }
-                try await execute(action, on: app, planned: true, frame: frame, title: snapshot.title)
+                try await execute(action, on: app, planned: true, frame: frame, title: snapshot.title, inputGuard: lastInput)
                 markFirstAction(startTime, spokenAt: spokenAt)
                 sent.append(description)
                 if case .type = action {
@@ -555,7 +561,7 @@ final class ConsoleModel {
 
     private func execute(_ action: Action, on app: DesktopApp, planned: Bool,
                          frame: WindowReader.Frame? = nil, title: String? = nil,
-                         activationOrigin: pid_t? = nil) async throws {
+                         inputGuard: InputGuard, activationOrigin: pid_t? = nil) async throws {
         switch action {
         case .inspect:
             let snapshot = try await desktop.inspect(app)
@@ -566,13 +572,14 @@ final class ConsoleModel {
         case .pressText(let text):
             guard AXIsProcessTrusted() else { throw DesktopError.permission }
             let snapshot = try await desktop.inspect(app)
-            try await activate(app, from: activationOrigin)
-            try await WindowReader.click(text: text, app: app, title: snapshot.title)
+            try await AppLauncher.activate(app, from: activationOrigin)
+            try await desktop.validateWindow(app)
+            try await WindowReader.click(text: text, app: app, title: snapshot.title, inputGuard: inputGuard)
             append("Clicked text \(text)", "Matched one visible text region in \(app.name).")
             setStatus("Action sent to \(app.name).")
             return
         case .readWindow:
-            try await activate(app, from: activationOrigin)
+            try await AppLauncher.activate(app, from: activationOrigin)
             let title = try? await desktop.windowTitle(app)
             try Task.checkCancellation()
             let text = try await WindowReader.read(app: app, title: title)
@@ -590,6 +597,7 @@ final class ConsoleModel {
             if !planned, !label.hasPrefix("#") { controls = try await desktop.inspect(app).controls }
             control = try await desktop.resolve(label, on: app, rescan: false)
         }
+        var guardAtDispatch = inputGuard
         var origin = activationOrigin
         if ActionReview.needsApproval(action, planned: planned) {
             let preview = frame.map { NSImage(cgImage: $0.image, size: .zero) }
@@ -599,93 +607,30 @@ final class ConsoleModel {
             reveal?()
             let allowed = await withCheckedContinuation { approval = $0 }
             guard allowed else { throw CancellationError() }
+            guardAtDispatch = InputGuard()
             origin = NSWorkspace.shared.frontmostApplication?.processIdentifier
         }
         try Task.checkCancellation()
-        try await activate(app, from: origin)
+        try await AppLauncher.activate(app, from: origin)
+        try guardAtDispatch.check()
+        try await desktop.validateWindow(app)
         if case .point(let x, let y) = action {
             guard includeFrame, let frame else { throw DesktopError.stale }
-            try await WindowReader.click(x: x, y: y, from: frame, app: app, title: title)
+            try await WindowReader.click(x: x, y: y, from: frame, app: app, title: title, inputGuard: guardAtDispatch)
         } else if case .gesture(let gesture) = action {
             guard includeFrame, let frame else { throw DesktopError.stale }
-            try await WindowReader.perform(gesture, from: frame, app: app, title: title)
+            try await WindowReader.perform(gesture, from: frame, app: app, title: title, inputGuard: guardAtDispatch)
         } else {
             let verifyFocus: Bool
             switch action {
             case .key, .type: verifyFocus = planned
             default: verifyFocus = false
             }
-            try await desktop.perform(action, control: control, on: app, revalidateFocus: verifyFocus)
+            try await desktop.perform(action, control: control, on: app, revalidateFocus: verifyFocus, inputGuard: guardAtDispatch)
         }
         let name = control.map { "Clicked \($0.name)" } ?? action.label
         append(name, "Input sent to \(app.name).")
         setStatus("Action sent to \(app.name).")
-    }
-
-    private func activate(_ app: DesktopApp, from origin: pid_t?) async throws {
-        guard let instance = NSRunningApplication(processIdentifier: app.id), !instance.isTerminated else {
-            throw DesktopError.closed
-        }
-        let foreground = NSWorkspace.shared.frontmostApplication?.processIdentifier
-        if foreground == app.id { return }
-        let console = ProcessInfo.processInfo.processIdentifier
-        guard foreground == console || (origin != nil && foreground == origin) else {
-            throw DesktopError.foreground
-        }
-        if foreground == console { NSApp.yieldActivation(to: instance) }
-        guard instance.activate(options: []) else { throw DesktopError.foreground }
-        for _ in 0..<30 {
-            try Task.checkCancellation()
-            let current = NSWorkspace.shared.frontmostApplication?.processIdentifier
-            if current == app.id { return }
-            if current != foreground { throw DesktopError.foreground }
-            try await Task.sleep(for: .milliseconds(25))
-        }
-        throw DesktopError.foreground
-    }
-
-    private func open(_ name: String) async throws -> DesktopApp {
-        let supported = [
-            "finder": "com.apple.finder", "textedit": "com.apple.TextEdit", "text edit": "com.apple.TextEdit",
-            "preview": "com.apple.Preview", "calculator": "com.apple.calculator",
-            "safari": "com.apple.Safari", "notes": "com.apple.Notes",
-            "calendar": "com.apple.iCal", "mail": "com.apple.mail", "maps": "com.apple.Maps",
-            "календарь": "com.apple.iCal", "почта": "com.apple.mail", "карты": "com.apple.Maps", "reminders": "com.apple.reminders",
-            "music": "com.apple.Music", "google chrome": "com.google.Chrome",
-            "калькулятор": "com.apple.calculator", "сафари": "com.apple.Safari",
-            "файндер": "com.apple.finder", "хром": "com.google.Chrome",
-        ]
-        let normalized = ControlMatcher.normalize(name)
-        refresh()
-        let matching = apps.filter { ControlMatcher.normalize($0.name) == normalized }
-        let bundle = matching.count == 1 ? matching.first?.bundle : supported[normalized]
-        guard let bundle, let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundle) else {
-            throw DesktopError.unsupported("Could not identify “\(name)”. Launch it in Finder or choose a running app.")
-        }
-        try Task.checkCancellation()
-        let options = NSWorkspace.OpenConfiguration()
-        options.activates = true
-        let instance = try await NSWorkspace.shared.openApplication(at: url, configuration: options)
-        try Task.checkCancellation()
-        guard let app = DesktopApp(instance) else { throw DesktopError.closed }
-        return app
-    }
-
-    private func visit(_ address: URL, using selection: DesktopApp?) async throws -> DesktopApp {
-        let browsers: Set<String> = ["com.apple.Safari", "com.google.Chrome", "org.mozilla.firefox",
-                                     "com.operasoftware.OperaAir", "com.microsoft.edgemac", "com.brave.Browser",
-                                     "company.thebrowser.Browser", "com.operasoftware.Opera"]
-        let chosenBrowser = selection.flatMap { browsers.contains($0.bundle) ? $0.bundle : nil }
-        let destination = chosenBrowser.flatMap { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) }
-            ?? NSWorkspace.shared.urlForApplication(toOpen: address)
-        guard let destination else { throw DesktopError.unsupported("No browser is registered for this address.") }
-        try Task.checkCancellation()
-        let options = NSWorkspace.OpenConfiguration()
-        options.activates = true
-        let instance = try await NSWorkspace.shared.open([address], withApplicationAt: destination, configuration: options)
-        try Task.checkCancellation()
-        guard let browser = DesktopApp(instance) else { throw DesktopError.closed }
-        return browser
     }
 
     private func chooseAfterOpen(_ app: DesktopApp) {

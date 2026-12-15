@@ -55,7 +55,7 @@ enum WindowReader {
         return String(blocks.map(\.text).joined(separator: "\n").prefix(4000))
     }
 
-    static func click(text: String, app: DesktopApp, title: String?) async throws {
+    static func click(text: String, app: DesktopApp, title: String?, inputGuard: InputGuard) async throws {
         let frame = try await capture(app: app, title: title)
         let blocks = try await recognize(frame.image)
         let candidates = blocks.enumerated().map {
@@ -72,10 +72,10 @@ enum WindowReader {
         let rect = blocks[hit.id - 1].box
         let x = Int(rect.midX * 1000)
         let y = Int((1 - rect.midY) * 1000)
-        try await click(x: x, y: y, from: frame, app: app, title: title)
+        try await click(x: x, y: y, from: frame, app: app, title: title, inputGuard: inputGuard)
     }
 
-    static func click(x: Int, y: Int, from previous: Frame, app: DesktopApp, title: String?) async throws {
+    static func click(x: Int, y: Int, from previous: Frame, app: DesktopApp, title: String?, inputGuard: InputGuard) async throws {
         let current = try await capture(app: app, title: title)
         guard previous.windowID == current.windowID, previous.bounds == current.bounds,
               let original = previous.fingerprint(x: x, y: y),
@@ -103,6 +103,7 @@ enum WindowReader {
                                mouseCursorPosition: point, mouseButton: .left) else {
             throw DesktopError.unsupported("Could not create a click event.")
         }
+        try inputGuard.check()
         down.postToPid(app.id)
         up.postToPid(app.id)
     }
@@ -190,7 +191,7 @@ enum WindowReader {
 
 extension WindowReader {
     /// Release the pointer even if the session stops in the middle of a drag.
-    static func perform(_ gesture: Gesture, from before: Frame, app: DesktopApp, title: String?) async throws {
+    static func perform(_ gesture: Gesture, from before: Frame, app: DesktopApp, title: String?, inputGuard: InputGuard) async throws {
         let now = try await capture(app: app, title: title)
         guard before.windowID == now.windowID, before.bounds == now.bounds else { throw DesktopError.stale }
         let start = now.point(x: gesture.x, y: gesture.y)
@@ -213,6 +214,7 @@ extension WindowReader {
             guard let wheel = CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 1,
                                       wheel1: Int32(gesture.steps), wheel2: 0, wheel3: 0) else { throw DesktopError.stale }
             wheel.location = start
+            try inputGuard.check()
             wheel.postToPid(app.id)
             return
         }
@@ -224,6 +226,7 @@ extension WindowReader {
         down.flags = flags
         up.flags = flags
         let began = ProcessInfo.processInfo.systemUptime
+        try inputGuard.check()
         down.postToPid(app.id)
         defer { up.postToPid(app.id) }
         for index in 1...24 {
