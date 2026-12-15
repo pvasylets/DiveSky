@@ -132,9 +132,12 @@ final class ConsoleModel {
     @ObservationIgnored private var voiceFinishTime: ContinuousClock.Instant?
     @ObservationIgnored private var queued: Queued?
 
+    @ObservationIgnored private var recent: (target: DesktopApp, time: ContinuousClock.Instant, step: FollowUp)?
+
     private struct Queued {
         var query: String
         var direct: [Action]?
+        var followUp = false
         var spokenAt: ContinuousClock.Instant?
     }
     @ObservationIgnored private var approval: CheckedContinuation<Bool, Never>?
@@ -154,6 +157,7 @@ final class ConsoleModel {
     func choose(_ candidate: DesktopApp?) {
         guard candidate != target else { return }
         if busy || voiceSession { stop() }
+        recent = nil
         target = candidate
         controls = []
         screenText = nil
@@ -269,8 +273,7 @@ final class ConsoleModel {
         voiceFinishTime = nil
         if let command {
             voiceAttempts += 1
-            let direct = CommandParser.actions(command, spoken: true)
-            enqueue(Queued(query: command, direct: direct, spokenAt: ended))
+            submit(command, spokenAt: ended)
         }
         listen()
     }
@@ -291,9 +294,25 @@ final class ConsoleModel {
 
     func run() {
         guard let query = sanitizedInput() else { return }
-        if VoiceTurn.isStop(query) { stop(); return }
-        let direct = CommandParser.actions(query)
-        enqueue(Queued(query: query, direct: direct))
+        submit(query)
+    }
+
+    private func submit(_ query: String, spokenAt: ContinuousClock.Instant? = nil) {
+        let previous = recent.flatMap {
+            $0.target == target && ContinuousClock.now - $0.time < .seconds(30) ? $0.step : nil
+        }
+        let route = IntentRouter.route(query, bundle: target?.bundle, previous: previous, spoken: spokenAt != nil)
+        switch route {
+        case .stop: stop()
+        case .clarify(let message):
+            queued = nil
+            currentRun?.cancel()
+            respond(false)
+            setStatus(message, error: true)
+        case .direct(let actions): enqueue(Queued(query: query, direct: actions, spokenAt: spokenAt))
+        case .followUp(let action): enqueue(Queued(query: query, direct: [action], followUp: true, spokenAt: spokenAt))
+        case .plan: enqueue(Queued(query: query, spokenAt: spokenAt))
+        }
     }
 
     func inspect() { enqueue(Queued(query: "Show controls", direct: [.inspect])) }
@@ -312,6 +331,7 @@ final class ConsoleModel {
     }
 
     func stop() {
+        recent = nil
         endVoice()
         queued = nil
         currentRun?.cancel()
@@ -320,6 +340,8 @@ final class ConsoleModel {
     }
 
     func clearActivity() {
+        recent = nil
+        controls = []
         records = []
         transcript = ""
         voiceSamples = []
@@ -350,6 +372,7 @@ final class ConsoleModel {
     }
 
     private func start(_ command: Queued) {
+        recent = nil
         let inputGuard = InputGuard()
         let origin = NSWorkspace.shared.frontmostApplication?.processIdentifier
         busy = true
@@ -375,81 +398,8 @@ final class ConsoleModel {
             do {
                 try inputGuard.check()
                 if let actions = command.direct {
-                    var destination = selected
-                    var remaining = actions[...]
-                    if case .open(let name) = actions.first {
-                        let app: DesktopApp
-                        do {
-                            app = try await AppLauncher.open(name)
-                        } catch DesktopError.unsupported where selected != nil && actions.count == 1 && name.contains(" ") {
-                            // Requests such as “Open the email from Lia” refer to content within the target.
-                            guard let selected else { throw DesktopError.noTarget }
-                            if includeFrame { try await AppLauncher.activate(selected, from: origin) }
-                            try await executePlan(command.query, on: selected, startTime: startTime, spokenAt: command.spokenAt)
-                            return
-                        }
-                        chooseAfterOpen(app)
-                        append("Opened \(app.name)", "Launch Services confirmed the application.")
-                        setStatus("Opened \(app.name).")
-                        markFirstAction(startTime, spokenAt: command.spokenAt)
-                        destination = app
-                        remaining.removeFirst()
-                    } else if case .visit(let url) = actions.first {
-                        let app = try await AppLauncher.visit(url, using: selected)
-                        chooseAfterOpen(app)
-                        append("Opened \(url.host ?? "website")", app.name)
-                        setStatus("Opened in \(app.name).")
-                        markFirstAction(startTime, spokenAt: command.spokenAt)
-                        destination = app
-                        remaining.removeFirst()
-                    }
-                    guard !remaining.isEmpty else { return }
-                    guard let selected = destination else { throw DesktopError.noTarget }
-                    if remaining.first != .inspect && remaining.first != .readWindow || remaining.count > 1 {
-                        try await desktop.pin(selected)
-                    }
-                    let scroll = remaining.contains { if case .scroll = $0 { return true }; return false }
-                    let measuring = measureChanges && (scroll || CommandParser.spokenDirections(command.query) != nil)
-                    let baseline: WindowReader.Frame?
-                    if measuring {
-                        try await AppLauncher.activate(selected, from: origin)
-                        let title = try await desktop.windowTitle(selected)
-                        baseline = try await WindowReader.capture(app: selected, title: title)
-                        guard inputGuard.unchanged else { throw DesktopError.intervened }
-                    } else { baseline = nil }
-                    var probe: Task<Double?, Never>?
-                    defer { probe?.cancel() }
-                    var previous: Action?
-                    try await DirectSequence.send(remaining, stillInControl: {
-                        inputGuard.unchanged
-                    }) { index, action in
-                        if previous == .key(.newDocument) {
-                            try await desktop.pin(selected, expectingNewDocument: true)
-                        } else if remaining.count > 1 {
-                            try await desktop.validateWindow(selected)
-                        }
-                        previous = action
-                        try await execute(action, on: selected, planned: false,
-                                          inputGuard: inputGuard, activationOrigin: index == 0 && remaining.count == actions.count ? origin : nil)
-                        markFirstAction(startTime, spokenAt: command.spokenAt)
-                        if let baseline, index == 0 {
-                            let ended = command.spokenAt ?? startTime
-                            probe = Task {
-                                await WindowReader.changeDelay(from: baseline, app: selected, since: ended)
-                            }
-                        }
-                    }
-                    if let probe {
-                        let delay = await probe.value
-                        try Task.checkCancellation()
-                        if let delay {
-                            changeSamples = Array((changeSamples + [delay]).suffix(100))
-                            let source = command.spokenAt == nil ? "submission" : "speech"
-                            append("Window changed", "First observed change after \(source) · \(Int(delay.rounded())) ms")
-                        } else {
-                            append("No change verified", "The window stayed still or became unavailable.")
-                        }
-                    }
+                    try await executeDirect(actions, command: command, selected: selected, origin: origin,
+                                            startTime: startTime, inputGuard: inputGuard)
                 } else {
                     guard let selected else { throw DesktopError.noTarget }
                     if includeFrame {
@@ -464,6 +414,59 @@ final class ConsoleModel {
                 append("Could not complete the command", error.localizedDescription)
                 setStatus(error.localizedDescription, error: true)
             }
+        }
+    }
+
+    private func executeDirect(_ actions: [Action], command: Queued, selected: DesktopApp?,
+                               origin: pid_t?, startTime: ContinuousClock.Instant, inputGuard: InputGuard) async throws {
+        var destination = selected
+        var remaining = actions[...]
+        if case .open(let name) = actions.first {
+            let app: DesktopApp
+            do {
+                app = try await AppLauncher.open(name)
+            } catch DesktopError.unsupported where selected != nil && actions.count == 1 && name.contains(" ") {
+                // Requests such as “Open the email from Lia” refer to content within the target.
+                guard let selected else { throw DesktopError.noTarget }
+                if includeFrame { try await AppLauncher.activate(selected, from: origin) }
+                try await executePlan(command.query, on: selected, startTime: startTime, spokenAt: command.spokenAt)
+                return
+            }
+            chooseAfterOpen(app)
+            append("Opened \(app.name)", "Launch Services confirmed the application.")
+            setStatus("Opened \(app.name).")
+            markFirstAction(startTime, spokenAt: command.spokenAt)
+            destination = app
+            remaining.removeFirst()
+        } else if case .visit(let url) = actions.first {
+            let app = try await AppLauncher.visit(url, using: selected)
+            chooseAfterOpen(app)
+            append("Opened \(url.host ?? "website")", app.name)
+            setStatus("Opened in \(app.name).")
+            markFirstAction(startTime, spokenAt: command.spokenAt)
+            destination = app
+            remaining.removeFirst()
+        }
+        guard !remaining.isEmpty else { return }
+        guard let app = destination else { throw DesktopError.noTarget }
+        let workflow = DirectWorkflow(desktop: desktop, target: app, inputGuard: inputGuard)
+        let measured = measureChanges && remaining.contains(where: \.canMeasureChange)
+        let initialOrigin = remaining.count == actions.count ? origin : nil
+        let observation = try await workflow.run(remaining, origin: initialOrigin, followUp: command.followUp,
+                                                  measureSince: measured ? command.spokenAt ?? startTime : nil) { action, from in
+            try await execute(action, on: app, planned: false, inputGuard: inputGuard, activationOrigin: from)
+            markFirstAction(startTime, spokenAt: command.spokenAt)
+        }
+        if let step = remaining.last.flatMap(FollowUp.init) {
+            recent = (app, .now, step)
+        }
+        switch observation {
+        case .changed(let delay):
+            changeSamples = Array((changeSamples + [delay]).suffix(100))
+            let source = command.spokenAt == nil ? "submission" : "speech"
+            append("Window changed", "First observed change after \(source) · \(Int(delay.rounded())) ms")
+        case .unchanged: append("No change verified", "The window stayed still or became unavailable.")
+        case .disabled: break
         }
     }
 

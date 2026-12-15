@@ -370,7 +370,7 @@ struct ConsoleWindow: View {
             Toggle("Require “\(model.addressWord)” before each spoken command", isOn: $model.requireAddress)
                 .disabled(model.busy || model.voiceSession)
                 .help("Stop always works. Turn this off in a quiet room for hands-free sequences.")
-            Toggle("Measure window changes after arrows and scrolling", isOn: $model.measureChanges)
+            Toggle("Measure window changes after navigation and arrows", isOn: $model.measureChanges)
                 .help("Capture the selected window around each move for this run. Frames stay on this Mac.")
             Picker("Speech language", selection: $model.locale) {
                 Text("English (US)").tag("en-US")

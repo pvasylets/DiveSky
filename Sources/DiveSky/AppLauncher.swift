@@ -3,6 +3,14 @@ import DiveSkyCore
 
 @MainActor
 enum AppLauncher {
+    /// The console can become frontmost just after Return is received.
+    /// Only the first dispatch (or a fresh approval) may transfer focus.
+    static func canActivate(foreground: pid_t?, origin: pid_t?, console: pid_t, target: pid_t) -> Bool {
+        if foreground == target { return true }
+        guard let origin else { return false }
+        return foreground == console || foreground == origin
+    }
+
     static func activate(_ app: DesktopApp, from origin: pid_t?) async throws {
         guard let instance = NSRunningApplication(processIdentifier: app.id), !instance.isTerminated else {
             throw DesktopError.closed
@@ -11,7 +19,7 @@ enum AppLauncher {
         let foreground = NSWorkspace.shared.frontmostApplication?.processIdentifier
         if foreground == app.id { return }
         let console = ProcessInfo.processInfo.processIdentifier
-        guard let origin, foreground == origin else {
+        guard canActivate(foreground: foreground, origin: origin, console: console, target: app.id) else {
             throw DesktopError.foreground
         }
         if foreground == console { NSApp.yieldActivation(to: instance) }
@@ -20,7 +28,7 @@ enum AppLauncher {
             try Task.checkCancellation()
             let current = NSWorkspace.shared.frontmostApplication?.processIdentifier
             if current == app.id { return }
-            if current != foreground { throw DesktopError.foreground }
+            if let current, current != foreground { throw DesktopError.foreground }
             try await Task.sleep(for: .milliseconds(25))
         }
         throw DesktopError.foreground
@@ -40,9 +48,9 @@ enum AppLauncher {
             "калькулятор": "com.apple.calculator", "сафари": "com.apple.Safari",
             "файндер": "com.apple.finder", "хром": "com.google.Chrome",
         ]
-        let normalized = ControlMatcher.normalize(name)
+        let normalized = name.lowercased()
         let apps = NSWorkspace.shared.runningApplications.compactMap(DesktopApp.init)
-        let matching = apps.filter { ControlMatcher.normalize($0.name) == normalized }
+        let matching = apps.filter { $0.name.lowercased() == normalized }
         let bundle = supported[normalized] ?? (matching.count == 1 ? matching.first?.bundle : nil)
         let installed = bundle.flatMap { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) }
         guard let url = installed ?? installedApp(named: normalized) else {
@@ -53,8 +61,7 @@ enum AppLauncher {
         options.activates = true
         let instance = try await NSWorkspace.shared.openApplication(at: url, configuration: options)
         try Task.checkCancellation()
-        guard let app = DesktopApp(instance) else { throw DesktopError.closed }
-        return app
+        return try await resolve(instance)
     }
 
     static func visit(_ address: URL, using selection: DesktopApp?) async throws -> DesktopApp {
@@ -70,8 +77,19 @@ enum AppLauncher {
         options.activates = true
         let instance = try await NSWorkspace.shared.open([address], withApplicationAt: destination, configuration: options)
         try Task.checkCancellation()
-        guard let browser = DesktopApp(instance) else { throw DesktopError.closed }
-        return browser
+        return try await resolve(instance)
+    }
+
+    /// Launch Services can return before Electron has published a name.
+    private static func resolve(_ instance: NSRunningApplication) async throws -> DesktopApp {
+        let deadline = ContinuousClock.now + .seconds(2)
+        repeat {
+            try Task.checkCancellation()
+            guard !instance.isTerminated else { throw DesktopError.closed }
+            if let app = DesktopApp(instance) { return app }
+            try await Task.sleep(for: .milliseconds(50))
+        } while ContinuousClock.now < deadline
+        throw DesktopError.closed
     }
 
     /// Match installed applications by their complete display or file name.
@@ -86,7 +104,7 @@ enum AppLauncher {
                                                         options: .skipsHiddenFiles)
             for url in urls ?? [] where url.pathExtension == "app" {
                 let names = [url.deletingPathExtension().lastPathComponent, manager.displayName(atPath: url.path)]
-                guard names.contains(where: { ControlMatcher.normalize($0) == name }),
+                guard names.contains(where: { $0.lowercased() == name }),
                       (try? url.resourceValues(forKeys: [.isApplicationKey]).isApplication) == true,
                       url.resolvingSymlinksInPath().deletingLastPathComponent().path == folder.path else { continue }
                 matches.insert(url)

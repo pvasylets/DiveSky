@@ -10,6 +10,7 @@ public enum Action: Equatable, Sendable {
     case type(String)
     case key(Key)
     case scroll(Direction)
+    case navigate(Navigation)
     case inspect
     case readWindow
 
@@ -24,6 +25,7 @@ public enum Action: Equatable, Sendable {
         case .type(let text): "Type \(text.count) characters"
         case .key(let key): "Press \(key.rawValue)"
         case .scroll(let direction): "Scroll \(direction.rawValue)"
+        case .navigate(let navigation): navigation.rawValue
         case .inspect: "Show controls"
         case .readWindow: "Read window text"
         }
@@ -44,8 +46,14 @@ public enum Action: Equatable, Sendable {
 public enum CommandParser {
     public static let maxInputLength = 4000
 
+    // Preserve letters such as й when matching commands. Diacritic folding
+    // remains useful when searching user-visible control labels.
+    static func canonical(_ text: String) -> String {
+        text.lowercased().split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    }
+
     public static func readOnly(_ text: String) -> Bool {
-        let phrase = ControlMatcher.normalize(text)
+        let phrase = canonical(text)
         return phrase.hasSuffix("?") || ["ask ", "what ", "which ", "where ", "describe ", "explain ",
             "summarize ", "что ", "где ", "какой ", "опиши ", "объясни "].contains(where: phrase.hasPrefix)
     }
@@ -53,16 +61,16 @@ public enum CommandParser {
     public static func parse(_ raw: String) -> Action? {
         let input = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !input.isEmpty, input.count <= maxInputLength else { return nil }
-        switch ControlMatcher.normalize(input) {
+        switch canonical(input) {
         case "show controls", "inspect", "покажи элементы": return .inspect
         case "read window", "прочитай окно": return .readWindow
         case "new document", "новый документ": return .key(.newDocument)
         case "close tab", "закрой вкладку": return .key(.closeTab)
         case "go back", "назад": return .key(.goBack)
-        case "open github", "open git hub", "открой github": return website("github.com").map(Action.visit)
-        case "open twitter", "open x", "открой твиттер": return website("x.com/home").map(Action.visit)
-        case "open instagram", "открой инстаграм": return website("www.instagram.com").map(Action.visit)
-        case "open linkedin", "open linked in", "открой linkedin": return website("www.linkedin.com/feed/").map(Action.visit)
+        case "open github", "open git hub", "open гитхаб", "открой гитхаб", "открой github": return website("github.com").map(Action.visit)
+        case "open twitter", "open x", "open твиттер", "открой твиттер": return website("x.com/home").map(Action.visit)
+        case "open instagram", "open инстаграм", "open инста", "открой инстаграм": return website("www.instagram.com").map(Action.visit)
+        case "open linkedin", "open linked in", "open линкедин", "открой linkedin", "открой линкедин": return website("www.linkedin.com/feed/").map(Action.visit)
         case "open 2048", "open 20 48", "open twenty forty eight", "open twenty forty-eight", "open 2,048", "открой 2048": return website("play2048.co").map(Action.visit)
         case "scroll up", "прокрути вверх": return .scroll(.up)
         case "scroll down", "прокрути вниз": return .scroll(.down)
@@ -87,7 +95,7 @@ public enum CommandParser {
     /// whole sequence if a single word is unaccounted for.
     public static func directions(_ raw: String) -> [Action]? {
         guard raw.count <= maxInputLength else { return nil }
-        let tokens = ControlMatcher.normalize(raw)
+        let tokens = canonical(raw)
             .split(whereSeparator: { " ,.?!".contains($0) }).map(String.init)
         var words = tokens[...]
         var result: [Action] = []
@@ -124,38 +132,9 @@ public enum CommandParser {
         return result.isEmpty ? nil : result
     }
 
-    /// Keep dictated text literal. A clause after a typing verb belongs to
-    /// the text, even when it contains a word such as “then”.
     public static func actions(_ raw: String, spoken: Bool = false) -> [Action]? {
-        guard raw.count <= maxInputLength else { return nil }
-        var rest = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        var actions: [Action] = []
-        while !rest.isEmpty {
-            if case .type(let text) = parse(rest) {
-                actions.append(.type(text))
-                break
-            }
-            let phrase = spoken ? rest.trimmingCharacters(in: CharacterSet(charactersIn: ".!?, ")) : rest
-            if let keys = spoken ? spokenDirections(phrase) : directions(phrase) {
-                actions += keys
-                break
-            }
-            let separator = rest.range(of: #",?\s+(?:(?:and )?then|(?:и )?затем|потом)\s+"#,
-                                       options: [.regularExpression, .caseInsensitive])
-            let clause = separator.map { String(rest[..<$0.lowerBound]) } ?? phrase
-            guard let action = parse(clause) else { return nil }
-            // URLs and launches are supported only at the start of a workflow.
-            switch action {
-            case .visit, .open:
-                guard actions.isEmpty else { return nil }
-            default: break
-            }
-            actions.append(action)
-            guard let separator else { break }
-            guard actions.count < 12 else { return nil }
-            rest = String(rest[separator.upperBound...])
-        }
-        return (1...12).contains(actions.count) ? actions : nil
+        guard case .direct(let actions) = IntentRouter.route(raw, spoken: spoken) else { return nil }
+        return actions
     }
 
     /// Correct two common English homophones only inside an otherwise
@@ -163,7 +142,7 @@ public enum CommandParser {
     public static func spokenDirections(_ raw: String) -> [Action]? {
         if let moves = directions(raw) { return moves }
         guard raw.count <= maxInputLength else { return nil }
-        var words = ControlMatcher.normalize(raw).split(whereSeparator: { " ,.?!".contains($0) }).map(String.init)
+        var words = canonical(raw).split(whereSeparator: { " ,.?!".contains($0) }).map(String.init)
         guard words.count >= 2 else { return nil }
         if words.first == "write", words.count >= 3, directionNames[words[1]] != nil {
             words[0] = "right"
@@ -182,7 +161,9 @@ public enum CommandParser {
     ]
 
     private static func open(_ input: String) -> Action? {
-        website(input).map(Action.visit) ?? .open(input)
+        if let site = website(input) { return .visit(site) }
+        guard !input.contains("://"), !input.contains("/"), !input.contains("@") else { return nil }
+        return .open(input)
     }
 
     private static func website(_ raw: String) -> URL? {
@@ -203,10 +184,10 @@ public enum CommandParser {
     }
 
     private static func normalizeKey(_ name: String) -> String {
-        switch ControlMatcher.normalize(name) {
+        switch canonical(name) {
         case "return": "enter"
         case "esc": "escape"
-        default: ControlMatcher.normalize(name)
+        default: canonical(name)
         }
     }
 }
@@ -265,12 +246,12 @@ public enum ActionReview {
     public static func needsApproval(_ action: Action, planned: Bool) -> Bool {
         guard planned else { return false }
         switch action {
-        case .type, .key: return true
+        case .type, .key, .navigate, .scroll: return true
         case .press, .pressText, .point, .gesture:
             // A model proposing a click cannot know what arbitrary UI will do.
             // Review the actual element and app immediately before execution.
             return true
-        case .open, .visit, .scroll, .inspect, .readWindow: return false
+        case .open, .visit, .inspect, .readWindow: return false
         }
     }
 }

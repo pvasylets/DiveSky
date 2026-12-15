@@ -1,0 +1,137 @@
+import Foundation
+
+public enum Route: Equatable, Sendable {
+    case direct([Action])
+    case followUp(Action)
+    case clarify(String)
+    case plan
+    case stop
+}
+
+/// The same entry point receives typed commands and finalized transcripts.
+/// A direct route must account for the entire input before dispatch begins.
+public enum IntentRouter {
+    private static let separator = expression(#",?\s+(?:(?:and )?then|(?:и )?(?:затем|потом)|а потом|а дальше)\s+"#)
+    private static let prefix = expression(#"^(?:(?:please|could you|would you|can you|will you|i'd like to|i want to|пожалуйста|давай|можешь(?: ли ты)?|можно|а теперь|теперь|хочу|не мог бы ты),?\s+)+"#)
+    private static let suffix = expression(#"(?:,?\s+(?:please|пожалуйста))?[.!?, ]+$|,?\s+(?:please|пожалуйста)$"#)
+    private static let ambiguous = expression(#"(?:^|\s)(?:or|или|не|нет|don['’]t|do not|never|instead of|кроме|кроме как)(?:\s|$)"#)
+    private static let launch = expression(#"^(?:open(?: up)?|launch|start|show(?: me)?|bring up|take me to|switch to|go to|открой(?:-ка)?|открыть|покажи(?:-ка)?|показать|запусти|запустить|перейди (?:в|на)|переключись на|посмотреть)(?:\s+(?:my|the|мне|мой))?\s+"#)
+    private static let typing = expression(#"^(?:type|напечатай|введи|вставь текст)\s+"#)
+    private static let ask = Route.clarify("Please specify one unambiguous action and its target.")
+
+    public static func route(_ raw: String, bundle: String? = nil, previous: FollowUp? = nil,
+                             spoken: Bool = false) -> Route {
+        var rest = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !rest.isEmpty, rest.count <= CommandParser.maxInputLength else { return ask }
+        if VoiceTurn.isStop(rest) { return .stop }
+        if let moves = spoken ? CommandParser.spokenDirections(rest) : CommandParser.directions(rest) {
+            return .direct(moves)
+        }
+        var activeBundle = bundle
+        var result: [Action] = []
+        var context = previous
+        while !rest.isEmpty {
+            let input = removing(prefix, from: rest)
+            // Do this before removing punctuation, splitting clauses or
+            // looking for negative words. The entire payload is literal.
+            if let range = match(typing, in: input) {
+                let text = String(input[range.upperBound...])
+                guard !text.isEmpty else { return ask }
+                result.append(.type(text))
+                break
+            }
+            let boundary = match(separator, in: input)
+            let clause = boundary.map { String(input[..<$0.lowerBound]) } ?? input
+            let literalAddress = !spoken && (clause.contains("://") || clause.contains("/"))
+            let cleaned = literalAddress ? clause : removing(suffix, from: clause)
+            let words = CommandParser.canonical(cleaned)
+            guard !words.isEmpty, match(ambiguous, in: words) == nil else { return ask }
+
+            let actions: [Action]
+            if let reverse = reference(words) {
+                guard let context else { return .clarify("What should I repeat or reverse?") }
+                let action = context.action(reverse: reverse)
+                if result.isEmpty {
+                    guard boundary == nil else { return ask }
+                    return .followUp(action)
+                }
+                actions = [action]
+            } else if let navigation = PhraseBook.actions(words, bundle: activeBundle) {
+                actions = navigation
+            } else if let moves = spoken ? CommandParser.spokenDirections(cleaned) : CommandParser.directions(cleaned) {
+                actions = moves
+            } else if let range = match(launch, in: cleaned) {
+                let destination = String(cleaned[range.upperBound...])
+                if let url = repository(destination) {
+                    actions = [.visit(url)]
+                } else if let action = CommandParser.parse("open " + destination) {
+                    actions = [action]
+                } else { return ask }
+            } else if let action = CommandParser.parse(cleaned) {
+                actions = [action]
+            } else {
+                if boundary != nil || !result.isEmpty { return ask }
+                return .plan
+            }
+            for action in actions {
+                switch action {
+                case .open(let name):
+                    guard result.isEmpty else { return ask }
+                    switch name.lowercased() {
+                    case "calendar", "календарь": activeBundle = "com.apple.iCal"
+                    case "spotify", "спотифай": activeBundle = "com.spotify.client"
+                    default: activeBundle = nil
+                    }
+                case .visit: guard result.isEmpty else { return ask }
+                default: break
+                }
+                result.append(action)
+                context = FollowUp(action)
+            }
+            guard result.count <= 12 else { return ask }
+            guard let boundary else { break }
+            rest = String(input[boundary.upperBound...])
+        }
+        guard (1...12).contains(result.count) else { return ask }
+        // Opening a URL establishes a browser process, but gives no proof
+        // that the new tab has committed or that an editable field is safe.
+        if case .visit = result.first, result.count > 1 {
+            return .clarify("Open the site first. Check the loaded tab before the next command.")
+        }
+        return .direct(result)
+    }
+
+    private static func reference(_ words: String) -> Bool? {
+        switch words {
+        case "again", "one more time", "once more", "ещё раз", "еще раз", "повтори", "ещё", "еще": false
+        case "back", "go the other way", "the other way", "обратно", "вернись обратно", "в обратную сторону": true
+        default: nil
+        }
+    }
+
+    private static func repository(_ destination: String) -> URL? {
+        let phrase = CommandParser.canonical(destination)
+        if let version = phrase.wholeMatch(of: /(?:release|релиз) (v[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}) (?:for |для )?divesky/) {
+            return URL(string: "https://github.com/pvasylets/DiveSky/releases/tag/\(version.1)")
+        }
+        guard let match = phrase.wholeMatch(of: /(?:the )?(latest release|releases|последний релиз|релизы)(?: for| of| в| для)? (?:github )?([a-z0-9][a-z0-9-]{0,38}\/[a-z0-9_-][a-z0-9._-]{0,99}|divesky)(?: on github| на github)?/) else { return nil }
+        let name = match.2 == "divesky" ? "pvasylets/DiveSky" : String(match.2)
+        let latest = match.1 == "latest release" || match.1 == "последний релиз"
+        return URL(string: "https://github.com/\(name)/releases" + (latest ? "/latest" : ""))
+    }
+
+    private static func expression(_ pattern: String) -> NSRegularExpression {
+        // All patterns are source constants.
+        try! NSRegularExpression(pattern: pattern, options: [.caseInsensitive])
+    }
+
+    private static func match(_ regex: NSRegularExpression, in input: String) -> Range<String.Index>? {
+        regex.firstMatch(in: input, range: NSRange(input.startIndex..., in: input))
+            .flatMap { Range($0.range, in: input) }
+    }
+
+    private static func removing(_ regex: NSRegularExpression, from input: String) -> String {
+        guard let range = match(regex, in: input) else { return input }
+        return input.replacingCharacters(in: range, with: "")
+    }
+}

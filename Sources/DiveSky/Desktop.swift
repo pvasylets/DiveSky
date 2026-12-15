@@ -243,6 +243,10 @@ actor Desktop {
                     up.postToPid(target.id)
                 }
             }
+        case .navigate(let navigation):
+            let (code, flags) = try navigation.shortcut(in: target.bundle)
+            try inputGuard.check()
+            try sendKey(code, flags: flags, pid: target.id)
         case .key(let key):
             let (code, flags) = keyEvent(key)
             try inputGuard.check()
