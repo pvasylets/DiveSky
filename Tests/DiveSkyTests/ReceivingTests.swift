@@ -296,7 +296,12 @@ private func navigationFixture() throws -> URL {
         if console.isError {
             let failures = [DesktopError.window, .focus, .stale, .foreground, .intervened, .permission]
             let known = failures.firstIndex { $0.localizedDescription == console.status }
-            print("TextEdit failed at fixture step", phrase, "category", known ?? -1, "received", contains(sentence))
+            let reason = ["The active app", "macOS declined", "Another app", "Timed out", "Accessibility",
+                          "Could not", "Insertion", "This editor", "Direct commands", "The target app",
+                          "Focus the intended", "Place the cursor", "This field", "Command paused"]
+                .firstIndex { console.status.hasPrefix($0) }
+            print("TextEdit failure", phrase, "category", known ?? -1, "reason", reason ?? -1,
+                  "received", contains(sentence), "still active", app.isActive)
         }
         try #require(!console.busy && !console.isError)
         switch phrase {
@@ -314,6 +319,10 @@ private func navigationFixture() throws -> URL {
     }
     try #require(approvals == 1)
     print("Verified TextEdit sequence", i)
+    app.terminate()
+    let close = ContinuousClock.now + .seconds(5)
+    while !app.isTerminated && .now < close { try await Task.sleep(for: .milliseconds(50)) }
+    try #require(app.isTerminated)
 }
 
 /// Report only AX status and identity comparisons for the synthetic page.
@@ -328,6 +337,19 @@ private func diagnoseHit(_ pid: pid_t) throws {
     let status = AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(frame.midX),
         Float(frame.minY + frame.height * 0.72), &hit)
     print("System hit result", status.rawValue)
+    if hit == nil {
+        let local = AXUIElementCopyElementAtPosition(root, Float(frame.midX), Float(frame.minY + frame.height * 0.72), &hit)
+        print("Application hit result", local.rawValue)
+        let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements],
+                                              kCGNullWindowID) as? [[String: Any]] ?? []
+        for item in list {
+            guard let bounds = item[kCGWindowBounds as String] as? [String: Any],
+                  let rect = CGRect(dictionaryRepresentation: bounds as CFDictionary),
+                  rect.contains(CGPoint(x: frame.midX, y: frame.minY + frame.height * 0.72)) else { continue }
+            print("Top same process", item[kCGWindowOwnerPID as String] as? Int32 == pid, "same bounds", rect == frame)
+            break
+        }
+    }
     guard let hit else { return }
     var owner: CFTypeRef?
     let result = AXUIElementCopyAttributeValue(hit, kAXWindowAttribute as CFString, &owner)
