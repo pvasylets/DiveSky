@@ -143,21 +143,27 @@ extension Desktop {
         try validateWindow(target)
         if mayRevealSearch, matches.isEmpty, intent == .search, disclosures.count == 1, let (link, host) = disclosures.first {
             let url: URL? = read(link.element, kAXURLAttribute)
-            guard link.action == kAXPressAction,
+            try input.check()
+            let consent = try await review(link.control)
+            try consent.check()
+            try validateWindow(target)
+            let freshURL: URL? = read(link.element, kAXURLAttribute)
+            guard freshURL == url, sameWindow(readElement(link.element, kAXWindowAttribute), window.element),
+                  link.action == kAXPressAction,
                   let current = entry(for: link.element, id: link.control.id), current.control == link.control,
                   current.action == link.action, SurfaceIntent.revealsSearch(current.control, host: host, url: url)
             else { throw DesktopError.stale }
             try requireForeground(target)
-            try input.check()
+            try consent.check()
             try validate(AXUIElementPerformAction(link.element, kAXPressAction as CFString))
             if host == "www.instagram.com", let url {
                 // The Explore route commits before the heading and input.
                 // Retry only discovery and focus, never the original click.
                 for attempt in 0..<3 {
-                    try await waitForDestination(url, in: target, input: input)
+                    try await waitForDestination(url, in: target, input: consent)
                     guard pinned?.element == window.element else { throw DesktopError.stale }
                     do {
-                        return try await activateSurface(.search, on: target, input: input,
+                        return try await activateSurface(.search, on: target, input: consent,
                                                          mayRevealSearch: false, review: review)
                     } catch DesktopError.stale where attempt < 2 {
                         continue
@@ -167,8 +173,8 @@ extension Desktop {
                 }
                 throw DesktopError.missing("Search")
             }
-            try await requireSearchFocus(target, inputGuard: input)
-            return (false, input)
+            try await requireSearchFocus(target, inputGuard: consent)
+            return (false, consent)
         }
         guard !matches.isEmpty else {
             if web && webCount == 0 {
@@ -192,12 +198,9 @@ extension Desktop {
         }
         guard selected.action == kAXPressAction || selected.action == kAXPickAction,
               let action = selected.action else { throw DesktopError.stale }
-        let guardAtPress: InputGuard
-        if intent.permitsDirect(current.control, host: host, url: url) {
-            guardAtPress = input
-        } else {
-            guardAtPress = try await review(current.control)
-        }
+        // A web link may run a handler instead of following its advertised URL.
+        // Only navigation via Launch Services avoids a UI press.
+        let guardAtPress = try await review(current.control)
         try guardAtPress.check()
         try validateWindow(target)
         try requireForeground(target)
@@ -209,8 +212,8 @@ extension Desktop {
         try guardAtPress.check()
         try validate(AXUIElementPerformAction(selected.element, action as CFString))
         if intent == .compose, ["instagram.com", "www.instagram.com"].contains(host) {
-            try await openMediaMenu(on: target, input: guardAtPress)
-            return (true, guardAtPress)
+            let mediaGuard = try await openMediaMenu(on: target, input: guardAtPress, review: review)
+            return (true, mediaGuard)
         }
         return (false, guardAtPress)
     }
@@ -227,7 +230,8 @@ extension Desktop {
 
     /// Instagram presents three navigation links inside Create. Re-find
     /// that menu after its animation, since the original AX node can expire.
-    private func openMediaMenu(on target: DesktopApp, input: InputGuard) async throws {
+    private func openMediaMenu(on target: DesktopApp, input: InputGuard,
+                               review: @MainActor @Sendable (Control) async throws -> InputGuard) async throws -> InputGuard {
         let until = ContinuousClock.now + .seconds(2)
         repeat {
             try await Task.sleep(for: .milliseconds(90))
@@ -265,8 +269,18 @@ extension Desktop {
             try validateWindow(target)
             try requireForeground(target)
             try input.check()
+            let consent = try await review(link.control)
+            try consent.check()
+            try validateWindow(target)
+            try requireForeground(target)
+            let destination: URL? = read(link.element, kAXURLAttribute)
+            guard destination == url, let fresh = entry(for: link.element, id: link.control.id),
+                  fresh.control == link.control, fresh.action == link.action,
+                  sameWindow(readElement(link.element, kAXParentAttribute), parent),
+                  sameWindow(readElement(link.element, kAXWindowAttribute), window) else { throw DesktopError.stale }
+            try consent.check()
             try validate(AXUIElementPerformAction(link.element, kAXPressAction as CFString))
-            return
+            return consent
         } while .now < until
         throw DesktopError.unsupported("Choose Post in Instagram’s Create menu. No media was selected.")
     }

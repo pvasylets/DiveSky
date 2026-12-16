@@ -605,7 +605,9 @@ final class ConsoleModel {
                 try Task.checkCancellation()
                 self.pending = Pending(action: .press(control.name), control: control, target: app,
                                        preview: nil, newNumbers: [])
-                self.setStatus("Check the control for “\(intent.rawValue)” before clicking.")
+                self.setStatus(intent == .compose
+                    ? "This control could publish a post. Approve only if it opens an editor."
+                    : "Check the control for “\(intent.rawValue)” before clicking.")
                 self.reveal?()
                 guard try await self.approval.wait() else { throw CancellationError() }
                 let consent = InputGuard()
@@ -805,7 +807,7 @@ extension ConsoleModel {
         switch operation {
         case .insert(let copy):
             pending = Pending(action: .type(copy.text), control: nil, target: target, preview: nil, newNumbers: [])
-            setStatus("Review this draft. Insertion never submits it.")
+            setStatus("Review this draft. Check the destination before insertion.")
             reveal?()
             guard try await approval.wait() else { throw CancellationError() }
             let guardAtReview = InputGuard()
@@ -814,7 +816,7 @@ extension ConsoleModel {
             guard draft?.editor == copy.editor, draft?.text == copy.text else { throw DesktopError.stale }
             try await desktop.insertDraft(copy.text, id: copy.editor, target: target, input: guardAtReview)
             discardDraft()
-            setStatus("Draft verified in the editor. Nothing was posted.")
+            setStatus("Draft text detected in the editor.")
         case .revise(let copy, let instruction):
             let editor = DraftRevision(settings: settings)
             let text = try await editor.revise(copy, instruction: instruction, appName: target.name)

@@ -14,7 +14,7 @@ extension Desktop {
             try input.check()
             try requireForeground(target)
             try checkPermission(target)
-            if let window = identity(target), window.element == pinned?.element,
+            if let window = identity(target), window == pinned,
                let field = readElement(app, kAXFocusedUIElementAttribute),
                let role: String = read(field, kAXRoleAttribute),
                TextFocus.allowsTyping(role: role, subrole: read(field, kAXSubroleAttribute)),
@@ -41,7 +41,7 @@ extension Desktop {
                     return id
                 }
             }
-            if composer && !focusRequested, let window = identity(target), window.element == pinned?.element,
+            if composer && !focusRequested, let window = identity(target), window == pinned,
                let root = documentRoot(in: window.element, app: app),
                let destination: URL = read(root, kAXURLAttribute),
                let field = composerField(in: root, at: destination) {
@@ -94,14 +94,14 @@ extension Desktop {
         guard value?.hashValue == editor.fingerprint else { throw DesktopError.stale }
         self.editor = nil
         pinned = editor.window
-        try await perform(.type(text), control: nil, on: target, revalidateFocus: false, inputGuard: input)
+        try await perform(.type(text), control: nil, on: target, revalidateFocus: false, inputGuard: input, reviewedEditor: editor)
         let deadline = ContinuousClock.now + .milliseconds(900)
         repeat {
             try await Task.sleep(for: .milliseconds(45))
             try input.check()
             try requireForeground(target)
             guard sameWindow(editor.field, readElement(app, kAXFocusedUIElementAttribute)),
-                  identity(target)?.element == editor.window.element else { throw DesktopError.stale }
+                  identity(target) == editor.window else { throw DesktopError.stale }
             if let after: String = read(editor.field, kAXValueAttribute),
                after != value && after.contains(text) { return }
         } while .now < deadline

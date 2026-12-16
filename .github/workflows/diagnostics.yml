@@ -5,6 +5,7 @@ on:
     paths:
       - .github/workflows/diagnostics.yml
       - Sources/DiveSkyCore/VoiceTurn.swift
+      - Sources/DiveSkyCore/SpatialQuery.swift
       - Tests/Speech/**
       - Tests/DiveSkyTests/SpeechTimingTests.swift
 permissions:

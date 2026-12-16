@@ -181,7 +181,7 @@ import Testing
         }
     }
     let post = Control(id: 1, role: "AXLink", name: "Post")
-    #expect(SurfaceIntent.compose.permitsDirect(post, host: "x.com", url: URL(string: "https://x.com/compose/post")))
+    #expect(!SurfaceIntent.compose.permitsDirect(post, host: "x.com", url: URL(string: "https://x.com/compose/post")))
     #expect(!SurfaceIntent.compose.permitsDirect(post, host: "x.com", url: URL(string: "https://x.com/compose/post?publish")))
     #expect(!SurfaceIntent.nextTrack.matches(Control(id: 1, role: "AXButton", name: "Next"), host: nil))
 }
@@ -239,5 +239,16 @@ import Testing
         if case .direct = IntentRouter.route(phrase, bundle: bundle) {
             Issue.record("Unverified browser")
         }
+    }
+}
+
+@Test func deceptiveLinksAndOCRAlwaysRequireReview() {
+    for name in ["Create post", "Create a post", "Post", "Create", "Publish", "Search"] {
+        let control = Control(id: 1, role: "AXLink", name: name)
+        for intent in SurfaceIntent.allCases {
+            #expect(!intent.permitsDirect(control, host: "x.com", url: URL(string: "https://x.com/compose/post")))
+        }
+        #expect(ActionReview.reviewsControl(control))
+        #expect(ActionReview.needsApproval(.pressText(name), planned: false))
     }
 }

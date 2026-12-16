@@ -289,7 +289,7 @@ actor Desktop {
     }
 
     func perform(_ action: Action, control: Control?, on target: DesktopApp,
-                 revalidateFocus: Bool, inputGuard: InputGuard) async throws {
+                 revalidateFocus: Bool, inputGuard: InputGuard, reviewedEditor: Editor? = nil) async throws {
         try inputGuard.check()
         try checkPermission(target)
         try requireForeground(target)
@@ -354,6 +354,11 @@ actor Desktop {
             guard let field = receiver,
                   let role: String = read(field, kAXRoleAttribute),
                   TextFocus.allowsTyping(role: role, subrole: read(field, kAXSubroleAttribute)) else { throw DesktopError.focus }
+            if let reviewedEditor {
+                guard reviewedEditor.window == identity(target), CFEqual(reviewedEditor.field, field),
+                      let value: String = read(field, kAXValueAttribute),
+                      value.hashValue == reviewedEditor.fingerprint else { throw DesktopError.stale }
+            }
             if let searchField, !CFEqual(searchField, field) { throw DesktopError.stale }
             var settable = DarwinBoolean(false)
             let attribute = kAXSelectedTextAttribute as CFString
@@ -365,6 +370,7 @@ actor Desktop {
                AXUIElementIsAttributeSettable(field, attribute, &settable) == .success, settable.boolValue {
                 try inputGuard.check()
                 try requireForeground(target)
+                try validateWindow(target)
                 guard sameWindow(field, readElement(app, kAXFocusedUIElementAttribute)) else { throw DesktopError.focus }
                 try inputGuard.check()
                 try validate(AXUIElementSetAttributeValue(field, attribute, text as CFString))
@@ -381,7 +387,10 @@ actor Desktop {
                 for character in text {
                     try inputGuard.check()
                     try requireForeground(target)
-                    guard sameWindow(field, readElement(app, kAXFocusedUIElementAttribute)) else {
+                    try validateWindow(target)
+                    guard sameWindow(field, readElement(app, kAXFocusedUIElementAttribute)),
+                          let currentRole: String = read(field, kAXRoleAttribute),
+                          TextFocus.allowsTyping(role: currentRole, subrole: read(field, kAXSubroleAttribute)) else {
                         throw DesktopError.focus
                     }
                     guard let event = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: true),

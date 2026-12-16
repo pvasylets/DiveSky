@@ -71,20 +71,9 @@ public enum SurfaceIntent: String, Sendable, CaseIterable {
         }
     }
 
-    /// Only known non-submitting destinations can run without review.
-    /// This decision is separate from recognizing a likely control.
+    /// Only focus can be direct. Even an ordinary link may intercept a click.
     public func permitsDirect(_ item: Control, host: String?, url: URL?) -> Bool {
-        guard matches(item, host: host, url: url) else { return false }
-        if self == .search { return true }
-        guard self == .compose, item.role == "AXLink",
-              let url, url.scheme == "https", url.host == host,
-              url.port == nil, url.user == nil, url.password == nil, url.query == nil,
-              url.fragment == nil else { return false }
-        switch host {
-        case "x.com", "www.x.com": return url.path == "/compose/post"
-        case "www.instagram.com": return (url.path.isEmpty || url.path == "/") && item.name.lowercased() == "create"
-        default: return false
-        }
+        self == .search && matches(item, host: host, url: url)
     }
 
     /// Some sites expose a disclosure before creating a search input.
