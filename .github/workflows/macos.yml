@@ -24,6 +24,8 @@ jobs:
         run: |
           xcodebuild -version
           swift --version
+      - name: Check language file structure
+        run: python3 script/check_language.py
       - name: Run offline tests
         run: swift test
       - name: Check release routing

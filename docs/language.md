@@ -32,19 +32,51 @@ The split between intent and arguments draws on [work on hierarchical semantic p
 
 ## Add coverage
 
-Choose an existing action or introduce a typed action with explicit scope and review policy. For a new phrasing of an existing action, change one component at a time.
+For an existing operation, start in [Language](../Sources/DiveSkyCore/Language).
+SwiftPM embeds these six UTF-8 JSON files in the executable. Rebuild after
+editing. No runtime configuration directory or network request is required.
+Standalone `swiftc` evaluators use the same files next to the source.
 
-| Change | Edit in `Sources/DiveSkyCore` |
-| --- | --- |
-| New ordered phrase | `EnglishPatterns.swift` |
-| New synonym or combination of navigation concepts | `NavigationClassifier.swift` |
-| Number, unit or repeat syntax | `ScrollParameters.swift`, `CommandLanguage.swift` |
-| Follow-up | `NavigationReply.swift`, `Navigation.swift` |
-| Key chord | `KeyboardLanguage.swift`, `Shortcut.swift` and the app's `ShortcutEvent.swift` |
-| Named control or relation | `ControlQuery.swift`, `SpatialQuery.swift` |
-| Speech hint | `SpeechVocabulary.swift` |
+| What to change | File | Example |
+| --- | --- | --- |
+| Exact commands and app-scoped search | [phrases.json](../Sources/DiveSkyCore/Language/phrases.json) | Add an alias to `shortcuts → shortcut.newTab` or `scoped → musicSearch`. |
+| Ordered templates and shared alternatives | [patterns.json](../Sources/DiveSkyCore/Language/patterns.json) | Add a rule or extend a group shared by several rules. |
+| Navigation synonyms and follow-ups | [navigation.json](../Sources/DiveSkyCore/Language/navigation.json) | `features` accepts single words. `replies` accepts whole phrases. |
+| User requests and on-screen names | [surfaces.json](../Sources/DiveSkyCore/Language/surfaces.json) | `phrases` are complete commands, `destinations` follow a navigation verb, and `labels` match controls. |
+| Active dictation edits | [dictation.json](../Sources/DiveSkyCore/Language/dictation.json) | Add a phrase to `deleteSentence`. Test the same phrase with a literal prefix. |
+| Speech hints and destination repairs | [speech.json](../Sources/DiveSkyCore/Language/speech.json) | Add a recognition hint to one language or a complete spoken variant to `repairs`. |
 
-For example, the pattern `Rule(.shortcut(.copy), "copy|copy over", article, selected, "|to the clipboard|to my clipboard")` shares its target vocabulary with Cut. A leading pipe makes the last slot optional. Keep destructive operations out of the similarity classifier.
+For example, to recognize “display the available widgets” and “bring up
+available widgets”, append this object to the `rules` array in `patterns.json`.
+
+```json
+{
+  "action": "inspect",
+  "slots": ["display|bring up", "|the", "available widgets"]
+}
+```
+
+Each slot matches one exact alternative separated by `|`. A leading or trailing
+empty alternative makes the slot optional. The first slot must consume words.
+Use `$move` to reference the shared `move` group. A rule has at most 12 slots
+and the matcher accepts at most 20 words. The entire input must match.
+Use lowercase and single spaces for command aliases. Preserve case in speech
+hints and canonical destination names. Test Russian and Polish accent folding
+when adding synonyms.
+
+[LanguageActions.swift](../Sources/DiveSkyCore/LanguageActions.swift) lists the
+available action IDs. A new capability needs a typed Swift implementation
+and review policy. Keep arbitrary addresses, click targets, keyboard codes,
+text payloads and provider calls out of the catalog. Swift owns argument
+parsing, literal handling, Stop, context, target identity, consent and
+dispatch. A surface label cannot grant permission to press a button.
+
+Run `python3 script/check_language.py` for JSON structure and duplicate keys,
+then `swift test --filter LanguageCatalog` on macOS and
+`swift run -c release divesky-bench --language` for routing. The loader
+rejects unknown actions, invalid references, duplicate normalized aliases
+within a command scope and malformed templates. A failed catalog load
+blocks normal command routing and dictation edits. Stop remains available.
 
 Put one conversational example and a near miss in [conversation.tsv](../Tests/Language/conversation.tsv). Use a tab between the expected result and the input. Separate multiple steps with ` | `. In [english.json](../Tests/Language/english.json), define reusable slots and add a group. A repeated placeholder binds the same value in the input and expectation. For example, a control test can reuse the labels slot.
 

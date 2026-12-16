@@ -6,7 +6,7 @@ Start with the [build instructions](README.md#build-and-run). Pick one task with
 
 | Change | Entry points |
 | --- | --- |
-| New phrasing | [Language guide](docs/language.md#add-coverage), `EnglishPatterns.swift`, `NavigationClassifier.swift`, `Tests/Language/` |
+| New phrasing | [Language guide](docs/language.md#add-coverage), [JSON vocabulary](Sources/DiveSkyCore/Language), `Tests/Language/` |
 | App shortcut | `Sources/DiveSkyCore/Navigation.swift`, `Sources/DiveSky/NavigationShortcut.swift` |
 | Target selection and dispatch | `AppLauncher.swift`, `Desktop.swift`, `DirectWorkflow.swift` |
 | Provider or review policy | `PlanRunner.swift`, `ReviewGate.swift`, `LocalPlanner.swift` |
