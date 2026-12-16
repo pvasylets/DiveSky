@@ -318,3 +318,11 @@ import Testing
     #expect(TextFocus.isSearch(role: "AXComboBox", subrole: nil, label: "What do you want to play?"))
     #expect(!TextFocus.isSearch(role: "AXTextField", subrole: "AXSecureTextField", label: "Search maps"))
 }
+
+@Test func draftVerificationRequiresTheExactInsertion() {
+    #expect(EditorPolicy.expectedValue(before: "A🌊B", caret: 3, inserting: "Hi") == "A🌊HiB")
+    #expect(EditorPolicy.expectedValue(before: "A🌊B", caret: 2, inserting: "Hi") == nil)
+    #expect(EditorPolicy.expectedValue(before: "Hi", caret: nil, inserting: "Hi") == nil)
+    #expect(EditorPolicy.expectedValue(before: "Hi", caret: 2, inserting: "Hi") == "HiHi")
+    #expect(EditorPolicy.expectedValue(before: "", caret: nil, inserting: "Hi") == "Hi")
+}

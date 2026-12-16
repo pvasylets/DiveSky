@@ -110,6 +110,7 @@ actor Desktop {
         let window: Window
         let field: AXUIElement
         let fingerprint: Int
+        let caret: Int?
     }
     var editor: Editor?
 
@@ -367,10 +368,12 @@ actor Desktop {
             guard let field = receiver,
                   let role: String = read(field, kAXRoleAttribute),
                   TextFocus.allowsTyping(role: role, subrole: read(field, kAXSubroleAttribute)) else { throw DesktopError.focus }
+            if revalidateFocus && !sameWindow(observation?.focused, field) { throw DesktopError.stale }
             if let reviewedEditor {
                 guard reviewedEditor.window == identity(target), CFEqual(reviewedEditor.field, field),
                       let value: String = read(field, kAXValueAttribute),
-                      value.hashValue == reviewedEditor.fingerprint else { throw DesktopError.stale }
+                      value.hashValue == reviewedEditor.fingerprint,
+                      try insertionCaret(field, value: value) == reviewedEditor.caret else { throw DesktopError.stale }
             }
             if let searchField, !CFEqual(searchField, field) { throw DesktopError.stale }
             var settable = DarwinBoolean(false)

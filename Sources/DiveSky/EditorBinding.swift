@@ -3,6 +3,19 @@ import ApplicationServices
 import DiveSkyCore
 
 extension Desktop {
+    func insertionCaret(_ field: AXUIElement, value: String) throws -> Int? {
+        if EditorPolicy.isEmpty(value) { return nil }
+        var raw: CFTypeRef?
+        var range = CFRange()
+        guard AXUIElementCopyAttributeValue(field, kAXSelectedTextRangeAttribute as CFString, &raw) == .success,
+              let raw, CFGetTypeID(raw) == AXValueGetTypeID(),
+              AXValueGetValue(raw as! AXValue, .cfRange, &range),
+              range.length == 0, (0...value.utf16.count).contains(range.location) else {
+            throw DesktopError.unsupported("Place the cursor without selecting text, or use an empty editor.")
+        }
+        return range.location
+    }
+
     /// Inspect only the field that already owns keyboard focus. Never select
     /// the first available text box, read secure values or borrow another tab.
     func bindEditor(_ target: DesktopApp, composer: Bool, input: InputGuard) async throws -> UUID {
@@ -37,7 +50,8 @@ extension Desktop {
                     }
                     try verifyInsertionTarget(field, target: target)
                     pinned = window
-                    editor = Editor(id: id, window: window, field: field, fingerprint: value.hashValue)
+                    editor = Editor(id: id, window: window, field: field, fingerprint: value.hashValue,
+                                    caret: try insertionCaret(field, value: value))
                     return id
                 }
             }
@@ -91,7 +105,9 @@ extension Desktop {
               TextFocus.allowsTyping(role: role, subrole: read(editor.field, kAXSubroleAttribute))
         else { throw DesktopError.stale }
         let value: String? = read(editor.field, kAXValueAttribute)
-        guard value?.hashValue == editor.fingerprint else { throw DesktopError.stale }
+        guard let value, value.hashValue == editor.fingerprint,
+              let expected = EditorPolicy.expectedValue(before: value, caret: editor.caret, inserting: text)
+        else { throw DesktopError.stale }
         self.editor = nil
         pinned = editor.window
         try await perform(.type(text), control: nil, on: target, revalidateFocus: false, inputGuard: input, reviewedEditor: editor)
@@ -103,7 +119,7 @@ extension Desktop {
             guard sameWindow(editor.field, readElement(app, kAXFocusedUIElementAttribute)),
                   identity(target) == editor.window else { throw DesktopError.stale }
             if let after: String = read(editor.field, kAXValueAttribute),
-               after != value && after.contains(text) { return }
+               after == expected && after != value { return }
         } while .now < deadline
         throw DesktopError.unsupported("Insertion unverified. Draft kept. Check the editor before trying again.")
     }

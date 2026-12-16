@@ -6,6 +6,15 @@ enum EditorPolicy {
         return ["", "\n", "\u{200B}"].contains(value)
     }
 
+    /// Nonempty text must survive insertion intact. Reject selected text,
+    /// invalid UTF-16 boundaries and unexpected changes elsewhere in the field.
+    static func expectedValue(before: String, caret: Int?, inserting text: String) -> String? {
+        if isEmpty(before) { return text }
+        guard let caret, (0...before.utf16.count).contains(caret),
+              let range = Range(NSRange(location: caret, length: 0), in: before) else { return nil }
+        return before.replacingCharacters(in: range, with: text)
+    }
+
     static func composer(_ name: String) -> Bool {
         let label = name.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: " .…"))
         return ["share your thoughts", "what do you want to talk about?", "what's happening?", "post text",
