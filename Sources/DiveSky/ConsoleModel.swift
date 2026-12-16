@@ -40,7 +40,14 @@ final class ConsoleModel {
         let preview: NSImage?
     }
     private(set) var disclosure: Disclosure?
-    var target: DesktopApp?
+    private(set) var target: DesktopApp?
+
+    // Explicit selection interrupts the running task. A launch completed
+    // by that task updates its destination without interrupting itself.
+    var selectedTarget: DesktopApp? {
+        get { target }
+        set { choose(newValue) }
+    }
     var apps: [DesktopApp] = []
     private(set) var levels = [Float](repeating: 0, count: 15)
     private(set) var listening = false

@@ -4,15 +4,13 @@ The reference is [Zico's OpenDive recording](https://x.com/zicojiao/status/21328
 
 ## Design
 
-```text
-Command field  ─┐
-                ├─ IntentRouter ── stop or clarify
-VoiceTurn ──────┘       │
-                        ├─ direct actions ── DirectWorkflow ────────────────┐
-                        └─ model request ─── PlanRunner ── ReviewGate ─────┤
-                                                                         │
-                       Desktop / WindowReader ◀──────────────────────────┘
-```
+~~~text
+Typed command or VoiceTurn
+    └── IntentRouter
+        ├── Stop or clarify
+        ├── DirectWorkflow → Desktop or WindowReader
+        └── PlanRunner → ReviewGate → Desktop or WindowReader
+~~~
 
 **Input.** Speech starts only in a user-initiated session. Local audio activity and transcript stability determine the end of a turn. Typed input and completed speech share a router. The console owns one running task and a single replacement slot. Stop clears the slot, cancels the task and releases any pending review.
 

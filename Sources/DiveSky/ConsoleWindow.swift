@@ -107,7 +107,7 @@ struct ConsoleWindow: View {
             HStack(spacing: 8) {
                 Label("Target app", systemImage: "macwindow").font(.subheadline.weight(.semibold))
                 Spacer(minLength: 4)
-                Picker("Target app", selection: Binding(get: { model.target }, set: model.choose)) {
+                Picker("Target app", selection: $model.selectedTarget) {
                     Text("Choose an app").tag(DesktopApp?.none)
                     if let app = model.target, !model.apps.contains(app) {
                         Text("\(app.name) (closed)").tag(Optional(app))
