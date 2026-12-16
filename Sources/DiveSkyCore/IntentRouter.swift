@@ -12,25 +12,34 @@ public enum Route: Equatable, Sendable {
 /// The same entry point receives typed commands and finalized transcripts.
 /// A direct route must account for the entire input before dispatch begins.
 public enum IntentRouter {
-    private static let separator = expression(#",?\s+(?:(?:and )?then|(?:и )?(?:затем|потом)|а потом|а дальше)\s+"#)
-    private static let prefix = expression(#"^(?:(?:please|could you|would you|can you|will you|i'd like to|i want to|пожалуйста|давай|можешь(?: ли ты)?|можно|а теперь|теперь|хочу|не мог бы ты),?\s+)+"#)
-    private static let suffix = expression(#"(?:,?\s+(?:please|пожалуйста))?[.!?, ]+$|,?\s+(?:please|пожалуйста)$"#)
-    private static let ambiguous = expression(#"(?:^|\s)(?:or|или|не|нет|don['’]t|do not|never|instead of|кроме|кроме как)(?:\s|$)"#)
-    private static let launch = expression(#"^(?:open(?: up)?|launch|start|show(?: me)?|bring up|take me to|switch to|go to|открой(?:-ка)?|открыть|покажи(?:-ка)?|показать|запусти|запустить|перейди (?:в|на)|переключись на|посмотреть)(?:\s+(?:my|the|мне|мой))?\s+"#)
-    private static let unnamed = WholePhrase(#"(?:click|tap|нажми|кликни)(?: on| на)?(?: the)? (?:link|button|field|кнопку|ссылку|поле|это|it|that|there)"#)
-    private static let typing = expression(#"^(?:type|напечатай|введи|вставь текст)\s+"#)
-    private static let pageQuery = expression(#"^(?:find (?:on (?:this|the) page|in this window)|найди (?:на (?:этой )?странице|в (?:этом )?окне))\s*[:：]?\s+"#)
-    private static let pageSuffix = expression(#"^find\s+(.+)\s+on (?:the|this) page$"#)
-    private static let ordinal = WholePhrase(#"(?:(?:choose|pick|выбери|выбираю) )?(?:the )?([a-zа-яё]+)(?: one| option| вариант)?"#)
-    private static let numbered = WholePhrase(#"(?:option|number|номер|вариант) ([0-9]{1,3})"#)
+    private static let separator = expression(#",?\s+(?:(?:and )?then|(?:и )?(?:затем|потом)|а потом|а дальше|(?:a |i )?(?:potem|następnie|nastepnie)|(?:and|и|i)(?= (?:scroll |go |open |switch |click |type |press |show |нажми |прокрути |открой |введи |покажи |вернись |przewiń |otwórz |kliknij |wpisz )))\s+"#)
+    private static let prefix = expression(#"^(?:(?:please|okay|ok|hey|all right|alright|now|just|kindly|could you help me|can you help me|would you kindly|would it be possible to|would you be able to|do me a favor and|i need to|i wanna|go ahead and|could we|would you please|could you(?: please)?|would you(?: mind)?|can you|can we|will you|let['’]s|i['’]d like you to|i would like you to|i would like to|i['’]d like to|i want to|i need you to|пожалуйста|давай|можешь(?: ли ты)?|можно|а теперь|теперь|хочу|не мог бы ты|давай-ка|будь добр|мне нужно|proszę|prosze|możesz|mozesz|czy możesz|czy mozesz|chcę|chce|a teraz|teraz),?\s+)+"#)
+    private static let suffix = expression(#"(?:,?\s+(?:please|for me|right now|thanks|пожалуйста|proszę|prosze))?[.!?, ]+$|,?\s+(?:please|for me|right now|thanks|пожалуйста|proszę|prosze)$"#)
+    private static let ambiguous = expression(#"(?:^|[\s,])(?:or|или|либо|не|нет|ни|don['’]t|dont|not|never|instead of|кроме|кроме как|nie|nigdy|albo|lub|czy|bez|except|unless|if|если|jesli|without|neither|nor|no|cannot|can't|shouldn't|but|но|ale)(?:[\s,]|$)"#)
+    private static let launch = expression(#"^(?:open(?: up)?|launch|start(?: up)?|navigate to|visit|browse to|go over to|go back to|get me into|switch over to|jump to|bring up|bring back|load|fire up|show(?: me)?|take me to|switch to|go to|открой(?:-ка)?|открыть|покажи(?:-ка)?|показать|запусти|запустить|перейди (?:в|на)|переключись на|переключись в|зайди (?:в|на)|посмотреть|otw[oó]rz|uruchom|poka[zż]|prze[j]?d[zź] (?:do|na)|wejd[zź] (?:do|na)|odpal|bring me to|pull up|head to)(?:\s+(?:my|the|мне|мой|mi))?(?:,? пожалуйста,?)?\s+"#)
+    private static let foreground = expression(#"^(?:bring|move|send|switch) (?:my |the )?(.+?) to (?:the )?(?:front|foreground)$"#)
+    private static let unnamed = WholePhrase(#"(?:click|tap|нажми|кликни|kliknij|press|activate|hit|choose|select|focus|push)(?: on| на| w)?(?: the)?(?: first| second| third| last| next| previous| правую| левую)? (?:link|button|field|кнопку|ссылку|поле|это|it|that|there|przycisk|pole|to)"#)
+    private static let control = expression(#"^(?:press|activate|hit|choose|select|focus(?: on)?|push)\s+(?=(?:the )?(?:button|link|field|text field) )"#)
+    private static let typing = expression(#"^(?:type(?: the following(?: text)?)?|insert text|enter text|dictate|напечатай|введи|вставь текст|набери|wpisz|wstaw tekst|wprowadź|wprowadz)[:：]?\s+"#)
+    private static let pageQuery = expression(#"^(?:(?:find|search|look) (?:on (?:this|the) page|in (?:this|the) (?:window|page|document))(?: for)?|найди (?:на (?:этой )?странице|в (?:этом )?окне)|znajd[zź] (?:na (?:tej )?stronie|w (?:tym )?oknie))\s*[:：]?\s+"#)
+    private static let pageSuffix = expression(#"^(?:find|look for|search for)\s+(.+)\s+(?:on (?:the|this) page|in (?:this|the) (?:window|document))$"#)
+    private static let ordinal = WholePhrase(#"(?:(?:choose|pick|выбери|выбираю|wybierz) )?(?:the )?([a-zа-яё]+)(?: one| option| вариант)?"#)
+    private static let numbered = WholePhrase(#"(?:option|number|номер|вариант|numer|opcja) ([0-9]{1,3})"#)
     private static let ask = Route.clarify("Please specify one unambiguous action and its target.")
+
+    static func question(_ raw: String) -> Bool {
+        let request = removing(prefix, from: raw.trimmingCharacters(in: .whitespacesAndNewlines))
+        let phrase = CommandParser.canonical(request)
+        return CommandParser.explicitQuestion(request) ||
+            ["show me which ", "show me where ", "show me how ", "show me what "].contains(where: phrase.hasPrefix)
+    }
 
     /// Composition requests supply a brief. They never authorize a click,
     /// key press or submission, even when the brief contains such verbs.
     public static func isDraft(_ text: String) -> Bool {
         let request = removing(prefix, from: text.trimmingCharacters(in: .whitespacesAndNewlines))
         let words = CommandParser.canonical(request)
-        return ["draft ", "compose ", "write ", "напиши ", "составь ", "сочини "].contains(where: words.hasPrefix)
+        return ["draft ", "compose ", "write ", "напиши ", "составь ", "сочини ", "napisz ", "stwórz tekst ", "przygotuj "].contains(where: words.hasPrefix)
     }
 
     public static func route(_ raw: String, bundle: String? = nil, previous: FollowUp? = nil,
@@ -41,10 +50,18 @@ public enum IntentRouter {
         if let moves = spoken ? CommandParser.spokenDirections(rest) : CommandParser.directions(rest) {
             return .direct(moves)
         }
-        if isDraft(rest) || CommandParser.explicitQuestion(rest) { return .plan }
+        if isDraft(rest) { return .plan }
         // An ordinal is a reply to the displayed list, never a global control ID.
         let reply = CommandParser.canonical(removing(suffix, from: removing(prefix, from: rest)))
-        if let position = choice(reply) { return .choose(position) }
+        if CommandParser.explicitQuestion(rest) || CommandParser.explicitQuestion(reply) {
+            if let safe = EnglishPatterns.match(CommandLanguage.normalize(reply)), safe == .inspect || safe == .scroll(.down) {
+                return .direct([safe])
+            }
+            if let safe = PhraseBook.actions(CommandLanguage.normalize(reply), bundle: bundle),
+               safe == [.inspect] || safe == [.readWindow] { return .direct(safe) }
+            return .plan
+        }
+        if let position = choice(CommandLanguage.normalize(reply)) { return .choose(position) }
         var activeBundle = bundle
         var result: [Action] = []
         var context = previous
@@ -63,34 +80,64 @@ public enum IntentRouter {
                 result += [.navigate(.find), .type(query)]
                 break
             }
-            let boundary = match(separator, in: input)
+            let quoted = input.firstIndex(where: { "\"“«".contains($0) })
+            let boundary = match(separator, in: input).flatMap { range in
+                quoted.map { range.lowerBound < $0 } == false ? nil : range
+            }
             let clause = boundary.map { String(input[..<$0.lowerBound]) } ?? input
             let literalAddress = !spoken && (clause.contains("://") || clause.contains("/"))
-            let cleaned = literalAddress ? clause : removing(suffix, from: clause)
-            let words = CommandParser.canonical(cleaned)
-            guard !words.isEmpty, match(ambiguous, in: words) == nil else { return ask }
+            let cleaned = repairDestination(literalAddress ? clause : removing(suffix, from: clause), spoken: spoken)
+            let words = CommandLanguage.normalize(CommandParser.canonical(cleaned))
+            guard let syntax = commandSyntax(words), match(ambiguous, in: syntax) == nil else { return ask }
             if unnamed.match(words) != nil { return .clarify("Which control? Include its visible name.") }
 
             let actions: [Action]
-            if let reverse = reference(words) {
-                guard let context else { return .clarify("What should I repeat or reverse?") }
-                let action = context.action(reverse: reverse)
-                if result.isEmpty {
-                    guard boundary == nil else { return ask }
-                    return .followUp(action)
+            if let reply = NavigationReply.parse(words) {
+                if case .continueScroll = reply, context == nil {
+                    actions = [.scroll(.down)]
+                } else {
+                    guard let action = reply.resolve(context) else {
+                        return .clarify("What should I repeat or reverse?")
+                    }
+                    if result.isEmpty {
+                        guard boundary == nil else { return ask }
+                        return .followUp(action)
+                    }
+                    actions = [action]
                 }
-                actions = [action]
+            } else if let fixed = EnglishPatterns.match(words) {
+                actions = [fixed]
+            } else if let shortcut = KeyboardLanguage.parse(words) {
+                actions = [shortcut]
             } else if let navigation = PhraseBook.actions(words, bundle: activeBundle) {
                 actions = navigation
             } else if let moves = spoken ? CommandParser.spokenDirections(cleaned) : CommandParser.directions(cleaned) {
                 actions = moves
+            } else if let navigation = NavigationClassifier.actions(words, spoken: spoken) {
+                actions = navigation
+            } else if KeyboardLanguage.looksLikeChord(words) || unresolved(syntax) {
+                return ask
+            } else if let name = foreground.firstMatch(in: cleaned, range: NSRange(cleaned.startIndex..., in: cleaned)),
+                      let range = Range(name.range(at: 1), in: cleaned),
+                      case .open(let app) = CommandParser.parse("open " + cleaned[range]) {
+                actions = [.open(app)]
             } else if let range = match(launch, in: cleaned) {
                 let destination = String(cleaned[range.upperBound...])
-                if let url = repository(destination) {
+                let spokenName = CommandLanguage.normalize(CommandParser.canonical(destination))
+                if ["link", "button", "field", "that", "it"].contains(spokenName) { return ask }
+                if (words.hasPrefix("open ") || words.hasPrefix("go to ")) &&
+                    (spokenName.hasPrefix("link ") || spokenName.hasPrefix("field ")) {
+                    actions = [.press(destination)]
+                } else if let url = repository(destination) {
                     actions = [.visit(url)]
                 } else if let action = CommandParser.parse("open " + destination) {
+                    if case .open = action, refersToContent(spokenName) {
+                        return result.isEmpty && boundary == nil ? .plan : ask
+                    }
                     actions = [action]
                 } else { return ask }
+            } else if let range = match(control, in: cleaned) {
+                actions = [.press(String(cleaned[range.upperBound...]))]
             } else if let action = CommandParser.parse(cleaned) {
                 actions = [action]
             } else {
@@ -114,6 +161,7 @@ public enum IntentRouter {
             }
             guard result.count <= 12 else { return ask }
             guard let boundary else { break }
+            guard !actions.contains(where: changesTarget) else { return ask }
             rest = String(input[boundary.upperBound...])
         }
         guard (1...12).contains(result.count) else { return ask }
@@ -122,7 +170,64 @@ public enum IntentRouter {
         if case .visit = result.first, result.count > 1 {
             return .clarify("Open the site first. Check the loaded tab before the next command.")
         }
+        let distance = result.reduce(0) { total, action in
+            if case .scrollBy(_, .pixels(let amount)) = action { return total + amount }
+            return total
+        }
+        guard distance <= 6000 else { return ask }
         return .direct(result)
+    }
+
+    /// Only a complete, known destination can be corrected before the
+    /// ambiguity check. For instance, "Spot if I" contains the word "if".
+    private static func repairDestination(_ input: String, spoken: Bool) -> String {
+        guard spoken, let range = match(launch, in: input) else { return input }
+        let name = String(input[range.upperBound...])
+        let key = CommandLanguage.normalize(CommandParser.canonical(name))
+        guard let corrected = SpeechVocabulary.destinations[key] else { return input }
+        return input[range] + corrected
+    }
+
+    /// The only remaining quoted argument can be a final, literal control
+    /// name. Keep its contents out of negation and conjunction checks.
+    private static func commandSyntax(_ words: String) -> String? {
+        guard !words.isEmpty else { return nil }
+        guard let start = words.firstIndex(where: { "\"“«".contains($0) }) else { return words }
+        let syntax = String(words[..<start])
+        let label = words[start...]
+        let closers: [Character: Character] = ["\"": "\"", "“": "”", "«": "»"]
+        guard label.count > 2, label.last == closers[words[start]],
+              !label.dropFirst().dropLast().contains(where: { "\"“«”»".contains($0) }),
+              match(control, in: words) != nil ||
+              ["click ", "tap ", "нажми ", "кликни ", "kliknij "].contains(where: syntax.hasPrefix)
+        else { return nil }
+        return syntax
+    }
+
+    private static func changesTarget(_ action: Action) -> Bool {
+        switch action {
+        case .navigate(.nextTab), .navigate(.previousTab), .navigate(.forward),
+             .key(.closeTab), .key(.goBack), .key(.enter), .press, .pressText,
+             .shortcut(.newTab), .shortcut(.reopenTab), .shortcut(.reload),
+             .shortcut(.minimize), .shortcut(.hide), .shortcut(.preferences): true
+        default: false
+        }
+    }
+
+    private static func unresolved(_ words: String) -> Bool {
+        let tokens = words.split(whereSeparator: { $0 == " " || $0 == "," })
+        if tokens.contains(where: { ["and", "then", "и", "затем", "потом", "potem"].contains($0) }) { return true }
+        guard let first = tokens.first else { return true }
+        return ["scroll", "scrolling", "scrawl", "skroll", "прокрути", "przewin", "zoom"].contains(first) ||
+            ["pixels", "pixel", "px", "twice", "thrice", "times"].contains(tokens.last ?? "")
+    }
+
+    private static func refersToContent(_ name: String) -> Bool {
+        let tokens = name.split(separator: " ")
+        guard let first = tokens.first else { return true }
+        return ["email", "emails", "message", "messages", "inbox", "last", "latest", "what", "what's", "which", "who", "where", "why", "how",
+                "posts", "files", "events", "all", "recent", "next", "previous"].contains(first) ||
+            tokens.contains(where: { ["from", "about", "containing", "yesterday", "below", "above"].contains($0) })
     }
 
     /// Searches stop at insertion. Never interpret part of a search term
@@ -147,22 +252,14 @@ public enum IntentRouter {
         if let value = numbered.capture(words) { return Int(value) }
         guard let word = ordinal.capture(words) else { return nil }
         switch word {
-        case "first", "первый", "первую", "первое", "первая": return 1
-        case "second", "второй", "вторую", "второе", "вторая": return 2
-        case "third", "третий", "третью", "третье", "третья": return 3
-        case "fourth", "четвёртый", "четвёртую", "четвёртое", "четвёртая",
+        case "pierwszy", "pierwsza", "pierwsze", "first", "первый", "первую", "первое", "первая": return 1
+        case "drugi", "druga", "drugie", "second", "второй", "вторую", "второе", "вторая": return 2
+        case "trzeci", "trzecia", "trzecie", "third", "третий", "третью", "третье", "третья": return 3
+        case "czwarty", "czwarta", "czwarte", "fourth", "четвёртый", "четвёртую", "четвёртое", "четвёртая",
              "четвертый", "четвертую", "четвертое", "четвертая": return 4
-        case "fifth", "пятый", "пятую", "пятое", "пятая": return 5
-        case "sixth", "шестой", "шестую", "шестое", "шестая": return 6
+        case "piaty", "piata", "piate", "fifth", "пятый", "пятую", "пятое", "пятая": return 5
+        case "szosty", "szosta", "szoste", "sixth", "шестой", "шестую", "шестое", "шестая": return 6
         default: return nil
-        }
-    }
-
-    private static func reference(_ words: String) -> Bool? {
-        switch words {
-        case "again", "one more time", "once more", "ещё раз", "еще раз", "повтори", "ещё", "еще": false
-        case "back", "go the other way", "the other way", "обратно", "вернись обратно", "в обратную сторону": true
-        default: nil
         }
     }
 

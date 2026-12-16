@@ -32,7 +32,7 @@ public struct VoiceTurn: Sendable {
         if isStop(phrase) { return phrase }
         let separators = CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: ",.!?:"))
         if let split = phrase.rangeOfCharacter(from: separators),
-           ["computer", "компьютер", "komputer"].contains(phrase[..<split.lowerBound].lowercased()) {
+           ["computer", "компьютер", "komputer", "komputerze", "divesky"].contains(phrase[..<split.lowerBound].lowercased()) {
             let tail = phrase[split.upperBound...].drop(while: { $0.isWhitespace || ",.!?:".contains($0) })
             return tail.isEmpty ? nil : String(tail)
         }
@@ -45,6 +45,8 @@ public struct VoiceTurn: Sendable {
         let words = normalized.replacingOccurrences(of: ", ", with: " ")
         return ["stop", "stop now", "please stop", "stop please", "cancel", "cancel that",
                 "стоп", "остановись", "остановись пожалуйста", "пожалуйста остановись", "отмена",
-                "отмени", "zatrzymaj", "anuluj"].contains(words)
+                "отмени", "хватит", "прекрати", "всё стоп", "стоп сейчас", "останови выполнение",
+                "cancel now", "stop listening", "please cancel", "abort", "stop everything",
+                "zatrzymaj", "zatrzymaj się", "anuluj", "przerwij", "koniec", "proszę stop", "stop proszę"].contains(words)
     }
 }

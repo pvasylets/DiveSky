@@ -4,7 +4,7 @@ import DiveSkyCore
 extension Action {
     var canMeasureChange: Bool {
         switch self {
-        case .scroll, .key(.up), .key(.down), .key(.left), .key(.right), .navigate: true
+        case .scroll, .scrollBy, .shortcut, .key(.up), .key(.down), .key(.left), .key(.right), .navigate: true
         default: false
         }
     }

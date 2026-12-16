@@ -10,6 +10,8 @@ public enum Action: Equatable, Sendable {
     case type(String)
     case key(Key)
     case scroll(Direction)
+    case scrollBy(Direction, ScrollAmount)
+    case shortcut(Shortcut)
     case navigate(Navigation)
     case inspect
     case readWindow
@@ -25,6 +27,8 @@ public enum Action: Equatable, Sendable {
         case .type(let text): "Type \(text.count) characters"
         case .key(let key): "Press \(key.rawValue)"
         case .scroll(let direction): "Scroll \(direction.rawValue)"
+        case .scrollBy(let direction, let amount): "Scroll \(direction.rawValue) \(amount.label)"
+        case .shortcut(let command): command.rawValue
         case .navigate(let navigation): navigation.rawValue
         case .inspect: "Show controls"
         case .readWindow: "Read window text"
@@ -53,14 +57,15 @@ public enum CommandParser {
     }
 
     public static func readOnly(_ text: String) -> Bool {
-        explicitQuestion(text) || canonical(text).hasSuffix("?")
+        IntentRouter.question(text) || canonical(text).hasSuffix("?")
     }
 
     static func explicitQuestion(_ text: String) -> Bool {
         let phrase = canonical(text)
-        return ["ask ", "what ", "which ", "where ", "describe ", "explain ", "how many ", "why ",
+        return ["ask ", "what ", "which ", "where ", "describe ", "explain ", "how ", "when ", "who ", "should ", "is there ", "can i ", "could i ", "tell me ", "why ",
                 "summarize ", "что ", "где ", "какой ", "какая ", "какие ", "сколько ", "опиши ",
-                "объясни ", "расскажи "].contains(where: phrase.hasPrefix)
+                "объясни ", "расскажи ", "co ", "gdzie ", "jaki ", "jaka ", "jakie ", "ile ",
+                "dlaczego ", "opisz ", "wyjaśnij ", "wyjasnij ", "podsumuj "].contains(where: phrase.hasPrefix)
     }
 
     public static func parse(_ raw: String) -> Action? {
@@ -85,7 +90,7 @@ public enum CommandParser {
             ("open ", open), ("открой ", open), ("go to ", { website($0).map(Action.visit) }),
             ("click text ", { .pressText($0) }), ("нажми текст ", { .pressText($0) }),
             ("click ", { .press($0) }), ("нажми ", { .press($0) }),
-            ("tap ", { .press($0) }), ("кликни ", { .press($0) }),
+            ("kliknij ", { .press($0) }), ("tap ", { .press($0) }), ("кликни ", { .press($0) }),
             ("type ", { .type($0) }), ("напечатай ", { .type($0) }),
             ("press ", { key(named: $0).map(Action.key) }),
         ]
@@ -101,36 +106,39 @@ public enum CommandParser {
     /// whole sequence if a single word is unaccounted for.
     public static func directions(_ raw: String) -> [Action]? {
         guard raw.count <= maxInputLength else { return nil }
-        let tokens = canonical(raw)
-            .split(whereSeparator: { " ,.?!".contains($0) }).map(String.init)
+        let phrase = canonical(raw)
+        var tokens = phrase.split(whereSeparator: { " ,.?!".contains($0) }).map(String.init)
+        if let first = tokens.first, CommandLanguage.number(first) != nil {
+            guard let count = CommandLanguage.repeats(&tokens), tokens.count == 1,
+                  let name = tokens.first, let key = directionNames[name] else { return nil }
+            return Array(repeating: .key(key), count: count)
+        }
         var words = tokens[...]
         var result: [Action] = []
-        let joins = ["and", "then", "и", "затем", "потом"]
+        let joins = ["and", "then", "и", "затем", "потом", "i", "potem", "następnie"]
         while !words.isEmpty {
             if !result.isEmpty, let word = words.first, joins.contains(word) {
                 words.removeFirst()
                 if word == "and", words.first == "then" { words.removeFirst() }
                 if word == "и", words.first == "затем" { words.removeFirst() }
             }
-            if let first = words.first, ["go", "move", "press", "tap", "давай", "нажми"].contains(first) {
+            if let first = words.first, ["go", "move", "press", "tap", "давай", "нажми", "двигай", "przesuń", "naciśnij"].contains(first) {
                 words.removeFirst()
             }
             if words.starts(with: ["to", "the"]) { words.removeFirst(2) }
-            if words.first == "arrow" { words.removeFirst() }
+            if words.first == "w" { words.removeFirst() }
+            if ["arrow", "стрелку", "стрелка", "strzałka"].contains(words.first ?? "") { words.removeFirst() }
             guard let name = words.popFirst(), let key = directionNames[name] else { return nil }
             if words.first == "arrow" { words.removeFirst() }
             var count = 1
-            if words.first == "twice" || words.first == "дважды" {
+            if let word = words.first, ["twice","дважды","трижды","thrice","dwukrotnie"].contains(word) {
                 words.removeFirst()
-                count = 2
-            } else if words.count >= 2 {
-                switch words.prefix(2).joined(separator: " ") {
-                case "two times", "2 times", "два раза", "2 раза": count = 2
-                case "three times", "3 times", "три раза", "3 раза": count = 3
-                case "four times", "4 times", "четыре раза", "4 раза": count = 4
-                default: break
-                }
-                if count > 1 { words.removeFirst(2) }
+                count = CommandLanguage.numbers[word] ?? 1
+            } else if words.count >= 2, let value = words.first.flatMap(CommandLanguage.number),
+                      ["times","time","раз","раза","razy","raz"].contains(words[words.index(after: words.startIndex)]) {
+                guard CommandLanguage.repetitions.contains(value) else { return nil }
+                count = value
+                words.removeFirst(2)
             }
             guard result.count + count <= 12 else { return nil }
             result += Array(repeating: .key(key), count: count)
@@ -164,9 +172,26 @@ public enum CommandParser {
     private static let directionNames: [String: Action.Key] = [
         "up": .up, "down": .down, "left": .left, "right": .right,
         "вверх": .up, "вниз": .down, "влево": .left, "вправо": .right,
+        "lewo": .left, "prawo": .right, "górę": .up, "gore": .up, "dół": .down, "dol": .down,
     ]
 
     private static func open(_ input: String) -> Action? {
+        switch CommandLanguage.normalize(canonical(input)) {
+        case "инсту", "инста", "инстаграмм", "insta", "instagramie": return website("www.instagram.com").map(Action.visit)
+        case "kalendarz", "календарик": return .open("Calendar")
+        case "muzyka", "музыка": return .open("Music")
+        case "notatki": return .open("Notes")
+        case "poczta": return .open("Mail")
+        case "kalkulator": return .open("Calculator")
+        case "mapy": return .open("Maps")
+        case "przypomnienia": return .open("Reminders")
+        case "спотифаи", "спотифай": return .open("Spotify")
+        case "ютуб", "ютюб", "youtube", "you tube": return website("www.youtube.com").map(Action.visit)
+        case "google", "гугл": return website("www.google.com").map(Action.visit)
+        case "reddit", "реддит": return website("www.reddit.com").map(Action.visit)
+        case "gmail", "джимейл": return website("mail.google.com").map(Action.visit)
+        default: break
+        }
         if let site = website(input) { return .visit(site) }
         guard !input.contains("://"), !input.contains("/"), !input.contains("@") else { return nil }
         return .open(input)
@@ -250,9 +275,10 @@ public enum ControlMatcher {
 
 public enum ActionReview {
     public static func needsApproval(_ action: Action, planned: Bool) -> Bool {
+        if case .shortcut(let command) = action { return planned || command.review }
         guard planned else { return false }
         switch action {
-        case .type, .key, .navigate, .scroll: return true
+        case .type, .key, .navigate, .scroll, .scrollBy, .shortcut: return true
         case .press, .pressText, .point, .gesture:
             // A model proposing a click cannot know what arbitrary UI will do.
             // Review the actual element and app immediately before execution.

@@ -188,10 +188,24 @@ actor Desktop {
     func resolve(_ label: String, on target: DesktopApp, rescan: Bool) throws -> Control {
         if rescan { _ = try inspect(target) }
         guard let observation, observation.pid == target.id else { throw DesktopError.stale }
-        switch ControlQuery(label).resolve(among: observation.entries.map(\.control)) {
+        let query = ControlQuery(label)
+        if let spatial = query.spatial {
+            guard let match = spatialMatch(spatial, in: observation) else {
+                throw DesktopError.unsupported("Could not verify a unique neighboring control. Use its visible name.")
+            }
+            return match
+        }
+        switch query.resolve(among: observation.entries.map(\.control)) {
         case .found(let control): return control
         case .missing: throw DesktopError.missing(label)
         case .ambiguous(let controls): throw DesktopError.ambiguous(controls)
+        }
+    }
+
+    private func spatialMatch(_ query: SpatialQuery, in snapshot: Observation) -> Control? {
+        query.resolve(among: snapshot.entries.map(\.control)) { control in
+            guard let saved = snapshot.entries.first(where: { $0.control.id == control.id }) else { return nil }
+            return try? AXGeometry.frame(saved.element)
         }
     }
 
@@ -214,8 +228,8 @@ actor Desktop {
             else { throw DesktopError.stale }
         }
 
-        if AppLauncher.browsers.contains(target.bundle),
-           let scroll = BrowserScroll(action) {
+        if let scroll = BrowserScroll(action),
+           AppLauncher.browsers.contains(target.bundle) || scroll.isMeasured {
             guard let window = pinned?.element else { throw DesktopError.window }
             // Wheel events need the window server to route the location to
             // the nested view. Hit-test immediately before posting.
@@ -228,7 +242,7 @@ actor Desktop {
         }
 
         switch action {
-        case .press:
+        case .press(let label):
             guard let observation, observation.pid == target.id,
                   let control,
                   let saved = observation.entries.first(where: { $0.control == control }),
@@ -236,6 +250,19 @@ actor Desktop {
                   let current = entry(for: saved.element, id: control.id),
                   current.control == control, current.action == saved.action else { throw DesktopError.stale }
             try inputGuard.check()
+            if let spatial = ControlQuery(label).spatial {
+                _ = try inspect(target)
+                guard let fresh = self.observation, fresh.window == window,
+                      spatialMatch(spatial, in: fresh) == control,
+                      let match = fresh.entries.first(where: { $0.control == control }),
+                      CFEqual(match.element, saved.element),
+                      case .found(let anchor) = spatial.anchor.resolve(among: observation.entries.map(\.control)),
+                      let original = observation.entries.first(where: { $0.control == anchor }),
+                      let current = fresh.entries.first(where: { $0.control == anchor }),
+                      CFEqual(original.element, current.element) else { throw DesktopError.stale }
+                try validateWindow(target)
+                try inputGuard.check()
+            }
             try requireForeground(target)
             if let action = saved.action {
                 try validate(AXUIElementPerformAction(saved.element, action as CFString))
@@ -282,6 +309,10 @@ actor Desktop {
                     up.postToPid(target.id)
                 }
             }
+        case .shortcut(let shortcut):
+            let (code, flags) = try shortcut.event(in: target.bundle)
+            try inputGuard.check()
+            try sendKey(code, flags: flags, pid: target.id)
         case .navigate(let navigation):
             let (code, flags) = try navigation.shortcut(in: target.bundle)
             if navigation == .find || navigation == .musicSearch {
@@ -298,6 +329,7 @@ actor Desktop {
         case .scroll(let direction):
             try inputGuard.check()
             try sendKey(direction == .up ? 116 : 121, flags: [], pid: target.id)
+        case .scrollBy: throw DesktopError.window
         case .open, .visit, .pressText, .point, .gesture, .inspect, .readWindow: break
         }
     }

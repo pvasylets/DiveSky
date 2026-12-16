@@ -167,7 +167,7 @@ final class ConsoleModel {
             guard let self else { return }
             defer { micTask = nil }
             do {
-                try await speech.start(locale: Locale(identifier: locale)) { [weak self = self] text, error, finished in
+                try await speech.start(locale: Locale(identifier: locale), appName: target?.name) { [weak self = self] text, error, finished in
                     self?.receiveTranscript(text, error: error, final: finished)
                 }
                 try Task.checkCancellation()
@@ -373,6 +373,7 @@ final class ConsoleModel {
                     try await executeDirect(actions, command: command, selected: selected, origin: origin,
                                             startTime: startTime, inputGuard: inputGuard)
                 } else {
+                    try settings.requirePlanner()
                     guard let selected else { throw DesktopError.noTarget }
                     if settings.includeFrame && !IntentRouter.isDraft(command.query) {
                         try await AppLauncher.activate(selected, from: origin)
@@ -406,6 +407,7 @@ final class ConsoleModel {
             do {
                 app = try await AppLauncher.open(name)
             } catch DesktopError.unsupported where selected != nil && actions.count == 1 && name.contains(" ") {
+                try settings.requirePlanner()
                 // Requests such as “Open the email from Lia” refer to content within the target.
                 guard let selected else { throw DesktopError.noTarget }
                 if settings.includeFrame { try await AppLauncher.activate(selected, from: origin) }
@@ -531,6 +533,10 @@ final class ConsoleModel {
         default: break
         }
 
+        if case .shortcut(let shortcut) = action {
+            _ = try shortcut.event(in: app.bundle)
+            if !planned && shortcut.review { _ = try await desktop.inspect(app) }
+        }
         var control: Control?
         if case .press(let label) = action {
             if !planned {
@@ -543,16 +549,20 @@ final class ConsoleModel {
             }
             control = try await desktop.resolve(label, on: app, rescan: false)
         }
+        let spatial: Bool
         let partialMatch: Bool
         if case .press(let label) = action, let control {
-            partialMatch = ControlQuery(label).requiresReview(control)
+            let query = ControlQuery(label)
+            spatial = query.spatial != nil
+            partialMatch = query.requiresReview(control)
         } else {
+            spatial = false
             partialMatch = false
         }
         var guardAtDispatch = inputGuard
         var origin = activationOrigin
         if let choice, control != choice { throw DesktopError.stale }
-        if choice != nil || partialMatch || ActionReview.needsApproval(action, planned: planned) {
+        if choice != nil || spatial || partialMatch || ActionReview.needsApproval(action, planned: planned) {
             let preview = frame.map { NSImage(cgImage: $0.image, size: .zero) }
             let numbers: [String]
             if case .type(let text) = action, let planGoal {
@@ -561,7 +571,9 @@ final class ConsoleModel {
                 numbers = []
             }
             let item = Pending(action: action, control: control, target: app, preview: preview, newNumbers: numbers)
-            setStatus(partialMatch ? "Only part of this label matched. Check the full name." : "Review the proposed action.")
+            if spatial { setStatus("Check the suggested neighboring control before clicking.") }
+            else if partialMatch { setStatus("Only part of this label matched. Check the full name.") }
+            else { setStatus("Review the proposed action.") }
             try Task.checkCancellation()
             pending = item
             reveal?()
@@ -584,6 +596,7 @@ final class ConsoleModel {
             let verifyFocus: Bool
             switch action {
             case .key, .type: verifyFocus = planned
+            case .shortcut(let shortcut): verifyFocus = planned || shortcut.review
             default: verifyFocus = false
             }
             try await desktop.perform(action, control: control, on: app, revalidateFocus: verifyFocus, inputGuard: guardAtDispatch)

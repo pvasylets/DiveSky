@@ -29,6 +29,7 @@ public enum Navigation: String, Equatable, Sendable {
 /// Never retain text, click targets, addresses or model proposals.
 public enum FollowUp: Equatable, Sendable {
     case scroll(Action.Direction)
+    case measured(Action.Direction, ScrollAmount)
     case tab(next: Bool)
     case period(next: Bool)
     case musicSearch
@@ -36,6 +37,7 @@ public enum FollowUp: Equatable, Sendable {
     public init?(_ action: Action) {
         switch action {
         case .scroll(let direction): self = .scroll(direction)
+        case .scrollBy(let direction, let amount): self = .measured(direction, amount)
         case .navigate(.nextTab): self = .tab(next: true)
         case .navigate(.previousTab): self = .tab(next: false)
         case .navigate(.nextPeriod): self = .period(next: true)
@@ -48,6 +50,7 @@ public enum FollowUp: Equatable, Sendable {
     public func action(reverse: Bool) -> Action {
         switch self {
         case .scroll(let direction): .scroll((direction == .down) != reverse ? .down : .up)
+        case .measured(let d, let amount): .scrollBy((d == .down) != reverse ? .down : .up, amount)
         case .tab(let next): .navigate(next != reverse ? .nextTab : .previousTab)
         case .period(let next): .navigate(next != reverse ? .nextPeriod : .previousPeriod)
         case .musicSearch: reverse ? .key(.escape) : .navigate(.musicSearch)

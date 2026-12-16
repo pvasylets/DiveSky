@@ -6,6 +6,19 @@ import Observation
 /// providers always clears the image opt-in.
 @MainActor @Observable
 final class PlannerSettings {
+    var commandsOnly = UserDefaults.standard.bool(forKey: "commandsOnly") {
+        didSet {
+            if commandsOnly { shareRemoteImage = false }
+            UserDefaults.standard.set(commandsOnly, forKey: "commandsOnly")
+        }
+    }
+
+    func requirePlanner() throws {
+        if commandsOnly {
+            throw DesktopError.unsupported("Direct commands only. Try “show controls” or enable the planner in Settings.")
+        }
+    }
+
     var allowVision = UserDefaults.standard.bool(forKey: "allowVision") {
         didSet { UserDefaults.standard.set(allowVision, forKey: "allowVision") }
     }
@@ -24,7 +37,9 @@ final class PlannerSettings {
     var openAIKey = ProcessInfo.processInfo.environment["OPENAI_API_KEY"] ?? ""
     var anthropicKey = ProcessInfo.processInfo.environment["ANTHROPIC_API_KEY"] ?? ""
     var shareRemoteImage = false
-    var includeFrame: Bool { plannerBackend.isRemote ? shareRemoteImage : plannerBackend == .ollama && allowVision }
+    var includeFrame: Bool {
+        !commandsOnly && (plannerBackend.isRemote ? shareRemoteImage : plannerBackend == .ollama && allowVision)
+    }
     var providerModel: String {
         switch plannerBackend {
         case .openAI: openAIModel

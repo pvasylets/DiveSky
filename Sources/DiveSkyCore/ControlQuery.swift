@@ -16,15 +16,20 @@ public struct ControlQuery: Sendable {
     }
 
     private static let patterns: [(Kind, WholePhrase)] = [
-        (.button, WholePhrase(#"(?:button|кнопку|кнопка)(?: called| labeled| labelled| с названием)? (.+)"#)),
-        (.link, WholePhrase(#"(?:link|ссылку|ссылка)(?: called| labeled| labelled| с названием)? (.+)"#)),
-        (.field, WholePhrase(#"(?:text field|field|поле)(?: called| labeled| labelled| с названием)? (.+)"#)),
+        (.button, WholePhrase(#"(?:button|кнопку|кнопка|przycisk)(?: called| labeled| labelled| с названием)? (.+)"#)),
+        (.link, WholePhrase(#"(?:link|ссылку|ссылка|odnośnik|odnosnik)(?: called| labeled| labelled| с названием)? (.+)"#)),
+        (.field, WholePhrase(#"(?:text field|field|поле|pole)(?: called| labeled| labelled| с названием)? (.+)"#)),
     ]
-    private static let article = WholePhrase(#"(?:on the|on|the|на) (.+)"#)
+    private static let article = WholePhrase(#"(?:on the|on|the|на|w) (.+)"#)
     private static let quoted = WholePhrase(#"["“«](.+)["”»]"#)
 
     public let label: String
     public let kind: Kind?
+    private let quotedLabel: Bool
+
+    public var spatial: SpatialQuery? {
+        quotedLabel ? nil : SpatialQuery(kind: kind, description: label)
+    }
 
     public init(_ query: String) {
         let words = CommandParser.canonical(query)
@@ -32,25 +37,34 @@ public struct ControlQuery: Sendable {
         for (role, pattern) in Self.patterns {
             if let name = pattern.capture(target) {
                 kind = role
-                label = Self.quoted.capture(name) ?? name
+                let quoted = Self.quoted.capture(name)
+                quotedLabel = quoted != nil
+                label = quoted ?? name
                 return
             }
         }
         kind = nil
-        label = Self.quoted.capture(target) ?? target
+        let quoted = Self.quoted.capture(target)
+        quotedLabel = quoted != nil
+        label = quoted ?? target
     }
 
     public var isReference: Bool {
-        label.hasPrefix("#") && Int(label.dropFirst()) != nil
+        !quotedLabel && label.hasPrefix("#") && Int(label.dropFirst()) != nil
     }
 
     public func resolve(among controls: [Control]) -> Match {
         let candidates = controls.filter { kind?.accepts($0.role) ?? true }
+        if quotedLabel {
+            let exact = candidates.filter { $0.enabled && CommandParser.canonical($0.name) == label }
+            if exact.count == 1 { return .found(exact[0]) }
+            return exact.isEmpty ? .missing : .ambiguous(exact)
+        }
         return ControlMatcher.match(label, among: candidates)
     }
 
     public func requiresReview(_ control: Control) -> Bool {
-        if label == "#\(control.id)" { return false }
-        return ControlMatcher.normalize(label) != ControlMatcher.normalize(control.name)
+        if isReference && label == "#\(control.id)" { return false }
+        return label != CommandParser.canonical(control.name)
     }
 }

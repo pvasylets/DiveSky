@@ -36,6 +36,7 @@ struct PlanRunner {
     func run(goal: String, app: DesktopApp, observe: (DesktopSnapshot) -> Void,
              disclose: (String, String, NSImage?) async throws -> Bool,
              dispatch: (Action, WindowReader.Frame?, String?, InputGuard) async throws -> Void) async throws -> Result {
+        try settings.requirePlanner()
         let backend = settings.plannerBackend
         guard backend != .apple || settings.modelAvailable else {
             throw DesktopError.unsupported("Couldn’t match a direct command. Try “show controls” or select Ollama in Settings.")
@@ -69,13 +70,13 @@ struct PlanRunner {
                 guard try await disclose(backend.rawValue, contents, preview) else { throw CancellationError() }
             }
             try Task.checkCancellation()
-            guard backend == settings.plannerBackend, model == settings.providerModel,
+            guard !settings.commandsOnly, backend == settings.plannerBackend, model == settings.providerModel,
                   image == nil || settings.includeFrame else { throw CancellationError() }
             let input = InputGuard()
             let step = try await settings.planner.next(goal: goal, app: app.name, controls: snapshot.controls,
                 steps: progress.history, backend: backend, ollamaModel: model, image: image, apiKey: key)
             try Task.checkCancellation()
-            guard backend == settings.plannerBackend else { throw CancellationError() }
+            guard !settings.commandsOnly, backend == settings.plannerBackend else { throw CancellationError() }
             switch step {
             case .action(let action):
                 try input.check()

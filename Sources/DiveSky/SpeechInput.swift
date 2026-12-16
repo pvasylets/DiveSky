@@ -1,3 +1,4 @@
+import DiveSkyCore
 import AVFoundation
 import Foundation
 import Speech
@@ -46,7 +47,7 @@ final class SpeechInput {
     private var tapInstalled = false
     private var generation = 0
 
-    func start(locale: Locale, deliver: @escaping @MainActor (String?, String?, Bool) -> Void) async throws {
+    func start(locale: Locale, appName: String? = nil, deliver: @escaping @MainActor (String?, String?, Bool) -> Void) async throws {
         cancel()
         let id = generation
         let microphone: Bool
@@ -79,12 +80,8 @@ final class SpeechInput {
         request.requiresOnDeviceRecognition = true
         request.shouldReportPartialResults = true
         request.taskHint = .confirmation
-        if locale.language.languageCode?.identifier == "en" {
-            request.contextualStrings = ["Computer", "right", "down", "left", "up", "open 2048", "stop", "show controls",
-                                         "click", "type", "read window", "scroll down", "scroll up"]
-        } else if locale.language.languageCode?.identifier == "ru" {
-            request.contextualStrings = ["Компьютер", "вправо", "вниз", "влево", "вверх", "стоп", "покажи элементы", "нажми"]
-        }
+        let language = locale.language.languageCode?.identifier ?? "en"
+        request.contextualStrings = SpeechVocabulary.hints(language: language, appName: appName)
         let node = audio.inputNode
         let format = node.outputFormat(forBus: 0)
         guard format.channelCount > 0, format.sampleRate > 0 else {
