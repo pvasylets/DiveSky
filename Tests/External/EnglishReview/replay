@@ -1,0 +1,79 @@
+#!/bin/sh
+# Usage: sh replay REPOSITORY [DATAFILE ...]
+set -eu
+here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+repo=${1:-.}
+if [ "$#" -gt 0 ]; then shift; fi
+if [ "$#" -eq 0 ]; then set -- "$here/blind"; fi
+temp=$(mktemp -d)
+trap 'rm -rf "$temp"' EXIT
+cat >"$temp/main.swift" <<'SWIFT'
+import Foundation
+func outcome(_ route: Route) -> String {
+    switch route {
+    case .plan: return "plan"
+    case .clarify: return "clarify"
+    case .direct(let actions):
+        switch actions {
+        case [.key(.goBack)]: return "back"
+        case [.key(.closeTab)]: return "closeTab"
+        default: break
+        }
+        if actions.count == 2, actions[0] == .navigate(.find), case .type(let s) = actions[1] {
+            return "find " + s
+        }
+        guard actions.count == 1 else { return "other" }
+        switch actions[0] {
+        case .visit(let url):
+            let host = url.host ?? ""
+            return "visit " + host.replacingOccurrences(of:"www.",with:"").replacingOccurrences(of:".com",with:"")
+        case .open(let name): return "open " + (name == "Google Chrome" ? "Chrome" : name)
+        case .type(let s): return "dict " + s
+        case .key(let key): return String(describing:key)
+        case .shortcut(let key): return String(describing:key)
+        case .navigate(let key): return String(describing:key)
+        case .scroll(let d), .scrollBy(let d,_): return d == .up ? "scrollUp" : "scrollDown"
+        default: return "other"
+        }
+    default: return "unclassified"
+    }
+}
+for file in CommandLine.arguments.dropFirst() {
+    var correct=0, wrong=0, direct=0, plan=0, clarify=0
+    let lines=try String(contentsOfFile:file,encoding:.utf8).split(separator:"\n")
+    for (i,line) in lines.enumerated() {
+        let parts=line.split(separator:"|",maxSplits:1)
+        let expected=parts[0] == "refresh" ? "reload" : String(parts[0]), text=String(parts[1])
+        let route=IntentRouter.route(text,spoken:true)
+        let actual=outcome(route)
+        let ok=expected == actual || (expected == "hold" && ["plan","clarify"].contains(actual))
+        if ok { correct += 1 }
+        if case .direct = route { direct += 1; if !ok { wrong += 1 } }
+        if actual=="plan" { plan += 1 }
+        if actual=="clarify" { clarify += 1 }
+        print(i+1,ok ? "PASS":"MISS",text,"=>",route)
+    }
+    print("total",lines.count,"correct",correct,"direct",direct,"wrong direct",wrong,"plan",plan,"clarify",clarify)
+}
+for (name,role,host,path,expected) in [
+("Create post","AXButton","example.org","/",true),
+("Post","AXButton","x.com","/compose/post",false),
+("Post","AXLink","x.com","/compose/post",true),
+("Post","AXLink","x.com","/publish",false),
+("Create","AXButton","example.org","/",false),
+("Create","AXButton","www.instagram.com","/",true)]{
+ let c=Control(id:1,role:role,name:name)
+ let url=URL(string:"https://"+host+path)!
+ precondition(SurfaceIntent.compose.matches(c,host:host,url:url)==expected)
+ precondition(!SurfaceIntent.compose.permitsDirect(c,host:host,url:url))
+ precondition(ActionReview.reviewsControl(c))
+ print("PASS",name,role,url)
+}
+precondition(ActionReview.needsApproval(.press("Create post"),planned:false))
+precondition(ActionReview.needsApproval(.pressText("Create post"),planned:false))
+for phrase in ["Create post","Click Create post","Click Post","Don't click Create post","Do not publish this"] {
+    print(phrase,IntentRouter.route(phrase,spoken:true))
+}
+SWIFT
+swiftc "$repo"/Sources/DiveSkyCore/*.swift "$temp/main.swift" -o "$temp/check"
+"$temp/check" "$@"

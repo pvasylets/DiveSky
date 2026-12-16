@@ -1,6 +1,6 @@
 import DiveSkyCore
 
-/// Only one prior turn can be referenced. A new command consumes the context.
+/// The latest navigation or an exclusive list of choices for immediate replies.
 /// A choice retains the observed controls, never the rest of a command chain.
 struct CommandContext {
     enum Content {

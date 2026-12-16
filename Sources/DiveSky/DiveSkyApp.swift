@@ -29,7 +29,7 @@ struct DiveSkyApp: App {
             CommandGroup(after: .appInfo) {
                 Button("Stop Current Command", action: model.stop)
                     .keyboardShortcut(.escape, modifiers: [])
-                    .disabled(!model.busy && !model.voiceSession)
+                    .disabled(!model.showHUD && !model.settings.checking)
             }
         }
 
@@ -49,7 +49,7 @@ private struct MenuContent: View {
             openWindow(id: "console")
         }
         Button("Stop", action: model.stop)
-            .disabled(!model.busy && !model.voiceSession)
+            .disabled(!model.showHUD && !model.settings.checking)
         Divider()
         Button("Quit DiveSky") { NSApp.terminate(nil) }
     }

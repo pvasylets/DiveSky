@@ -30,6 +30,35 @@ Speech requires on-device recognition assets for your chosen language. In a quie
 
 To try typing, search and interrupted commands without a personal account, run `./script/practice.sh` and follow the [six-step exercise](CONTRIBUTING.md#practice-without-an-account).
 
+## English drafts and local speech
+
+Choose **Settings → Prepare English speech** to install Apple's on-device English
+transcription assets. When the newer recognizer is unavailable DiveSky tries
+on-device Speech Recognition. While a planner runs, **AI is thinking…** names
+the provider and indicates local or cloud processing and any window image.
+Direct commands do not call a planner.
+
+Try these commands separately. If addressing is on, say “Computer” before
+each navigation command. During active dictation, speak the text directly.
+
+1. **Open my browser** and **Open X** or **Open LinkedIn**. Wait for sign-in and page loading.
+2. **Scroll down 300 pixels**, **A touch more**, **Go the other way**.
+3. **Start a post**. Check for **Dictation · In DiveSky only** before speaking.
+   On Instagram, stop at the photo or video picker.
+4. **We ship on Friday.** Then **New paragraph** and **Any thoughts?**
+   Say **Replace Friday with Monday** or **Undo that** to edit locally.
+   Say **Literal stop** to add the word “stop”.
+5. **Make it sound more casual** asks the selected local planner to revise the draft.
+   **Undo that** restores the previous version. **Command mode** pauses dictation.
+6. **Insert draft** opens a review. Check the recipient and text, then choose
+   **Allow once**. Switching fields or changing the editor can invalidate the
+   insertion. Check the field before retrying. Insertion never requests publication.
+
+Drafts live in memory. Keep the app open and do not clear activity until you
+have finished. Website layouts, language, authentication and Accessibility
+support affect these workflows. See the [acceptance criteria](docs/acceptance.md)
+and [speech checks](Tests/Speech/README.md) for what is measured.
+
 ## What you can say
 
 Type these phrases first. In a voice session, add “Computer” or “Компьютер” when addressing is enabled. The examples below describe the current source branch.
@@ -46,7 +75,7 @@ Type these phrases first. In a voice session, add “Computer” or “Комп�
 | “Find DiveSky on this page” · “Найди в окне DiveSky” | Opens Find and inserts the literal term only after verifying a change to a search field. No Return key is sent. |
 | “Open Spotify then search” | Requests quick search. If DiveSky cannot confirm focus, it stops before the next step. |
 | “Click the "Search" text box” | Explicitly requests focus in the named field and checks which element received it. |
-| “Show controls” · “Click the button Continue” | Matches an enabled control by name and optional role (button, link or field). A partial label requires review. |
+| “Show controls” · “Click the button Continue” | Matches an enabled control by name and optional role (button, link or field). Buttons, links and partial labels require review. |
 | “Прочитай экран” · “Click text Continue” | Runs local OCR. Clicking requires one complete matching text region. |
 | “Open TextEdit then new document then type Hello from DiveSky” | Creates an empty document and inserts the literal text after “type”. |
 

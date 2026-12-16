@@ -11,8 +11,15 @@ struct Example: Decodable {
     let shape: String
 
     func matches(_ steps: [Action]) -> Bool {
+        // Action.surface is absent from older reference checkouts.
+        let siteSearch = steps.count == 2 && steps.first?.label == "Focus site search" && steps.last == .type(target)
+        if intent == "type", siteSearch {
+            return shape.contains("search ")
+        }
+        if intent == "siteSearch" { return siteSearch }
         guard steps.count == 1, let step = steps.first else { return false }
         switch (intent, step) {
+        case ("tapFamily", .press): return true
         case ("app", .open(let name)): return name.lowercased() == target.lowercased()
         case ("type", .type(let value)): return value == target
         case ("back", .key(.goBack)): return true

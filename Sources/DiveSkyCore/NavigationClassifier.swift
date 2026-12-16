@@ -5,7 +5,7 @@ import Foundation
 /// Rare features (a direction, a tab, a boundary) carry more weight than
 /// conversational scaffolding. Unknown content words veto classification.
 enum NavigationClassifier {
-    private enum Feature: String, Hashable, Sendable {
+    enum Feature: String, Hashable, Sendable {
         case scroll, go, show, see, keep, further, page, feed, more, up, down, top, bottom
         case left, right, tab, next, previous, back, all, small, half, controls, read, screen, text
         case bigger, smaller, zoom, reset, click, towards
@@ -34,40 +34,7 @@ enum NavigationClassifier {
         }
     }
 
-    private static let synonyms: [String: Feature] = CommandLanguage.aliases([
-        (.scroll, "scroll|scrolling|browse|skim|flick|swipe|advance|glide|gliding|move|slide|shift|roll|pan|прокрути|прокрутить|прокручивай|проскролль|скроль|скролль|скролл|скролить|пролистай|листай|листни|листани|пролистаем|пролистать|промотай|мотни|сдвинь|przewiń|przewijaj|przewinąć|przesuń|przescrolluj|przeleć"),
-        (.go, "go|going|proceed|get|take|jump|head|bring|switch|change|return|open|navigate|skip|перейди|перейдем|переключи|переключись|открой|вернись|верни|вернемся|переходи|прыгни|przejdź|przełącz|przenieś|otwórz|wróć|skocz"),
-        (.show, "show|display|reveal|покажи|показывай|дай|pokaż|wyświetl"),
-        (.see, "see|view|look|looking|watch|посмотреть|посмотрим|увидеть|глянуть|глянем|zobaczyć|zobaczmy|zobacz|obejrzeć"),
-        (.keep, "keep|continue|continuing|продолжай|продолжи|kontynuuj"),
-        (.further, "further|farther|along|onward|onwards|дальше|далее|dalej"),
-        (.page, "page|pages|window|webpage|document|screenful|screenfuls|страницу|страницы|странице|страница|страниц|страницах|окне|окна|окно|страничку|strona|stronę|strony|stron|stronie|oknie|okna|okno"),
-        (.feed, "feed|posts|post|content|items|results|articles|list|news|stories|entries|updates|tweets|comments|replies|photos|pictures|videos|messages|ленту|ленте|ленты|лента|постов|посты|поста|список|списка|списке|контента|записей|новостей|результатов|posty|postów|treści|lista|listy|listę|liście|wyniki|wyników|aktualności"),
-        (.more, "more|еще|больше|więcej"),
-        (.down, "down|downwards|downward|lower|below|underneath|вниз|ниже|пониже|опустись|спустись|опусти|dół|niżej|dołu"),
-        (.up, "up|upwards|upward|higher|above|вверх|выше|повыше|поднимись|подними|górę|wyżej|góry"),
-        (.top, "top|start|beginning|front|topmost|наверх|началу|начало|начала|верх|верху|верха|początek|początku"),
-        (.bottom, "bottom|end|bottommost|концу|конец|конца|низ|низу|низа|koniec|końca"),
-        (.left, "left|слева|левую|левее|lewej|lewą|lewo"),
-        (.right, "right|справа|правую|правее|prawej|prawą|prawo"),
-        (.tab, "tab|tabs|вкладка|вкладку|вкладке|вкладки|kartę|karta|karty|zakładkę|zakładka|zakładki"),
-        (.next, "following|next|следующую|следующей|следующая|следующие|следующих|следующее|następną|kolejną|kolejne|kolejnych"),
-        (.previous, "previous|preceding|предыдущую|предыдущей|предыдущая|прошлую|poprzednią"),
-        (.back, "back|обратно|назад|wstecz"),
-        (.all, "all|very|completely|straight|entirely|самый|самого|самое|самому|самой|самую|полностью|сразу|sam|samą|samego|całkiem"),
-        (.small, "little|slightly|slight|tiny|bit|nudge|tad|touch|notch|smidge|sliver|fraction|hair|чуть|чуть-чуть|немного|немножко|слегка|капельку|чуточку|trochę|troszkę|lekko|odrobinę|nieco"),
-        (.half, "half|полстраницы|половину|наполовину|пол|pół|połowę"),
-        (.controls, "buttons|controls|links|options|кнопки|кнопок|элементы|управления|ссылки|przyciski|elementy|kontrolki|linki"),
-        (.read, "read|прочти|прочитай|зачитай|przeczytaj|odczytaj"),
-        (.screen, "screen|displayed|visible|экране|экран|видно|ekranie|ekran"),
-        (.text, "text|текст|tekst"),
-        (.bigger, "bigger|larger|enlarge|увеличь|побольше|покрупнее|крупнее|powiększ|większy"),
-        (.smaller, "smaller|shrink|reduce|уменьши|поменьше|помельче|мельче|pomniejsz|mniejszy"),
-        (.zoom, "zoom|size|scale|масштаб|размер|powiększenie|rozmiar|widok"),
-        (.reset, "reset|actual|normal|original|default|сбрось|исходный|обычный|нормальный|przywróć|domyślny|normalny"),
-        (.click, "click|clickable|нажать|kliknąć"),
-        (.towards, "towards|toward"),
-    ])
+    private static let synonyms = LanguageCatalog.current?.features ?? [:]
 
     private static let filler = Set("""
         the a an of on this that these those me my to in for by from at through just some few couple comes currently
@@ -187,6 +154,10 @@ enum NavigationClassifier {
         if features.contains(.all) {
             if features.remove(.up) != nil { features.insert(.top) }
             if features.remove(.down) != nil { features.insert(.bottom) }
+        }
+        if features.contains(.scroll), phrase.split(separator: " ").contains("screen"),
+           !features.isDisjoint(with: [.up, .down]), features.remove(.screen) != nil {
+            features.insert(.page)
         }
         if features.contains(.read), features.remove(.page) != nil { features.insert(.screen) }
         if features.contains(.more) && !features.isDisjoint(with: [.scroll, .see, .show]),

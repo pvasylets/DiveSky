@@ -1,0 +1,174 @@
+{
+  "shortcuts": {
+    "shortcut.newTab": [
+      "new tab", "open new tab", "open a tab", "open a new tab", "open a fresh tab",
+      "create a new tab", "новая вкладка", "новую вкладку", "создай новую вкладку",
+      "открой новую вкладку", "открой вкладку", "nowa karta", "otwórz nową kartę",
+      "otwórz nową zakładkę"
+    ],
+    "shortcut.reopenTab": [
+      "reopen tab", "reopen closed tab", "restore the last tab", "reopen the last closed tab",
+      "верни вкладку", "восстанови вкладку", "открой закрытую вкладку", "przywróć kartę",
+      "otwórz zamkniętą kartę"
+    ],
+    "shortcut.reload": [
+      "reload", "refresh", "refresh page", "refresh this page", "reload this page", "reload page",
+      "refresh the page", "reload the page", "refresh tab", "обнови", "обнови страницу",
+      "перезагрузи страницу", "обнови вкладку", "odśwież", "odśwież stronę", "przeładuj stronę"
+    ],
+    "shortcut.address": [
+      "address bar", "focus the address bar", "take me to the address bar", "go to the address bar",
+      "select the url", "select the address bar", "focus address bar", "адресная строка",
+      "перейди к адресной строке", "выдели адрес", "в адресную строку", "перейди в адресную строку",
+      "przejdź do paska adresu", "pasek adresu", "zaznacz adres"
+    ],
+    "shortcut.bookmark": [
+      "bookmark this page", "add a bookmark", "bookmark this", "добавь в закладки", "добавь закладку",
+      "dodaj zakładkę"
+    ],
+    "shortcut.zoomIn": [
+      "zoom in", "zoom in a bit", "zoom in a notch", "increase zoom", "увеличь масштаб", "приблизь",
+      "приблизь страницу", "przybliż", "powiększ"
+    ],
+    "shortcut.zoomOut": [
+      "zoom out", "zoom out a bit", "zoom out a notch", "decrease zoom", "уменьши масштаб", "отдали",
+      "отдали страницу", "oddal", "pomniejsz"
+    ],
+    "shortcut.actualSize": [
+      "actual size", "reset zoom", "reset the zoom", "zoom to fit actual size", "верни масштаб",
+      "масштаб по умолчанию", "сбрось масштаб", "resetuj powiększenie", "przywróć rozmiar"
+    ],
+    "shortcut.nextMatch": [
+      "find next", "next match", "next result", "следующее совпадение", "следующий результат",
+      "найди дальше", "znajdź następne", "następny wynik"
+    ],
+    "shortcut.previousMatch": [
+      "find previous", "previous match", "previous result", "предыдущее совпадение",
+      "предыдущий результат", "poprzedni wynik"
+    ],
+    "shortcut.selectAll": [
+      "select all", "select everything", "select everything here", "select everything on the page",
+      "select everything on this page", "select all text", "select the whole text",
+      "highlight everything", "выдели все", "выделить все", "выбери все", "выдели весь текст",
+      "zaznacz wszystko", "zaznacz cały tekst"
+    ],
+    "shortcut.copy": [
+      "copy", "copy that", "copy selection", "copy the selection", "copy this", "copy selected text",
+      "copy the selected text", "скопируй", "скопировать", "скопируй это", "скопируй выделенное",
+      "скопируй выделенный текст", "skopiuj", "kopiuj", "skopiuj zaznaczenie"
+    ],
+    "shortcut.paste": [
+      "paste", "paste here", "paste right here", "paste it", "paste from clipboard",
+      "paste the clipboard", "вставь", "вставь сюда", "вставь из буфера", "вставь из буфера обмена",
+      "wklej", "wklej tutaj", "wklej ze schowka"
+    ],
+    "shortcut.cut": [
+      "cut", "cut selection", "cut the selection", "вырежи", "вырежи выделенное", "wytnij",
+      "wytnij zaznaczenie"
+    ],
+    "shortcut.undo": [
+      "undo", "undo that", "undo last action", "undo my last edit", "undo the last change",
+      "отмени действие", "отмени последнее действие", "отмени последнюю правку", "верни как было",
+      "cofnij", "cofnij ostatnią zmianę"
+    ],
+    "shortcut.redo": [
+      "redo", "redo that", "redo last action", "верни отмененное", "повтори последнее действие",
+      "ponów", "ponów zmianę"
+    ],
+    "shortcut.save": [
+      "save", "save file", "save this file", "save the document", "save document", "сохрани",
+      "сохрани документ", "сохрани файл", "zapisz", "zapisz dokument", "zapisz plik"
+    ],
+    "shortcut.print": [
+      "print", "print page", "print this page", "print this document", "печать", "распечатай страницу",
+      "распечатай документ", "drukuj", "wydrukuj stronę"
+    ],
+    "shortcut.bold": [
+      "bold", "make it bold", "make this bold", "toggle bold", "сделай жирным", "жирный шрифт",
+      "pogrub", "pogrubienie"
+    ],
+    "shortcut.italic": ["italic", "italicize", "make it italic", "toggle italic", "сделай курсивом", "курсив", "kursywa"],
+    "shortcut.underline": [
+      "underline", "underline this", "underline the selection", "подчеркни", "подчеркни текст",
+      "podkreśl"
+    ],
+    "shortcut.lineStart": [
+      "start of line", "go to the beginning of the line", "move to the start of the line",
+      "в начало строки", "перейди в начало строки", "początek wiersza"
+    ],
+    "shortcut.lineEnd": [
+      "end of line", "go to the end of the line", "move to the end of the line", "в конец строки",
+      "перейди в конец строки", "koniec wiersza"
+    ],
+    "shortcut.nextWord": ["next word", "move one word right", "следующее слово", "на слово вправо", "następne słowo"],
+    "shortcut.previousWord": ["previous word", "move one word left", "предыдущее слово", "на слово влево", "poprzednie słowo"],
+    "shortcut.selectLeft": ["select left", "выдели символ слева", "zaznacz w lewo"],
+    "shortcut.selectRight": ["select right", "выдели символ справа", "zaznacz w prawo"],
+    "shortcut.previousField": ["previous field", "предыдущее поле", "poprzednie pole"],
+    "shortcut.preferences": [
+      "open preferences", "app preferences", "open app settings", "открой настройки приложения",
+      "ustawienia aplikacji"
+    ],
+    "shortcut.hide": ["hide app", "hide this app", "скрой приложение", "скрой окно", "ukryj aplikację"],
+    "shortcut.minimize": [
+      "minimize", "miniaturize", "please minimize", "miniaturise", "miniaturize window",
+      "minimise window", "minimize this window", "minimize window", "сверни окно", "сверни приложение",
+      "zminimalizuj okno"
+    ],
+    "shortcut.fullScreen": [
+      "toggle full screen", "toggle fullscreen", "полноэкранный режим",
+      "переключи полноэкранный режим", "przełącz pełny ekran"
+    ]
+  },
+  "common": {
+    "inspect": [
+      "which buttons can i click", "what controls are available", "какие тут есть кнопки",
+      "какие кнопки доступны", "pokaz przyciski", "pokaz elementy", "show me the controls",
+      "show the controls", "show controls", "покажи элементы", "покажи кнопки", "покажи мне элементы"
+    ],
+    "readWindow": [
+      "przeczytaj okno", "read the window", "read the screen", "read this window", "прочитай экран",
+      "прочти окно", "прочитай текст на экране"
+    ],
+    "navigate.find": [
+      "znajdz na stronie", "find on page", "find in page", "поиск по странице",
+      "открой поиск на странице"
+    ],
+    "key.escape": ["zamknij wyszukiwanie", "закрой поиск", "dismiss search", "close search"],
+    "navigate.nextTab": [
+      "nastepna karta", "next tab", "switch to the next tab", "следующая вкладка",
+      "переключись на следующую вкладку"
+    ],
+    "navigate.previousTab": ["poprzednia karta", "предыдущая вкладка", "previous tab"],
+    "key.goBack": ["wstecz", "wroc", "вернись назад", "previous page", "go back a page", "go back"],
+    "navigate.forward": ["dalej", "go forward", "вперёд"],
+    "key.closeTab": ["zamknij karte"],
+    "key.newDocument": [
+      "nowy dokument", "utworz nowy dokument", "otworz nowy dokument", "создай новый документ",
+      "create a new document"
+    ]
+  },
+  "surfacePhrases": {
+    "navigate.nextTab": ["move me one tab to the right", "move one tab to the right"],
+    "navigate.previousTab": ["move me one tab to the left", "move one tab to the left"],
+    "scrollBy.up.small": ["back a bit", "go back a bit", "back up a little", "back up a bit", "a little higher"],
+    "scrollBy.down.small": ["a little lower", "a bit farther down"]
+  },
+  "scoped": {
+    "musicSearch": [
+      "open spotify's search", "open up spotify's search", "open up spotify search",
+      "open search in spotify", "bring up search in spotify", "open spotify search",
+      "открой поиск в spotify", "открой поиск в спотифай", "покажи поиск в spotify",
+      "перейди в поиск в спотифае", "открой поиск в спотифае", "take me to search in spotify",
+      "otworz wyszukiwanie w spotify", "wyszukaj w spotify", "open search on spotify"
+    ],
+    "musicHome": [
+      "spotify home", "go to spotify home", "на главную spotify", "главная спотифай",
+      "strona glowna spotify"
+    ],
+    "search": [
+      "search", "open search", "открой поиск", "поиск", "покажи поиск", "bring up search",
+      "wyszukiwanie", "otworz wyszukiwanie"
+    ]
+  }
+}

@@ -1,0 +1,37 @@
+name: Isolated local planning
+on:
+  push:
+    branches: [feature/english-voice-workflows]
+    paths: [.github/workflows/local-planning.yml]
+permissions:
+  contents: read
+jobs:
+  planning:
+    runs-on: macos-26
+    timeout-minutes: 25
+    env:
+      OLLAMA_NO_CLOUD: "1"
+      OLLAMA_HOST: "127.0.0.1:11434"
+      DIVESKY_TEXT_MODEL: qwen3-vl:2b
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - name: Time local proposals against synthetic controls only
+        run: |
+          set -euo pipefail
+          uname -m
+          sw_vers
+          swift --version
+          folder=$(mktemp -d)
+          curl -fsSL --retry 3 https://github.com/ollama/ollama/releases/download/v0.40.22/ollama-darwin.tgz -o "$folder/cli.tgz"
+          echo "52d17a0e4611b998c30aab437361a93503e0a9d0c9dc89e8f7eec21794aaa042  $folder/cli.tgz" | shasum -a 256 -c -
+          tar -xzf "$folder/cli.tgz" -C "$folder"
+          export OLLAMA_MODELS="$folder/models"
+          "$folder/ollama" serve >"$folder/server.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          curl -fsS --retry 8 --retry-connrefused http://127.0.0.1:11434/api/version
+          "$folder/ollama" pull "$DIVESKY_TEXT_MODEL" >"$folder/pull.log" 2>&1 || { tail -c 500 "$folder/pull.log"; exit 1; }
+          curl -fsS http://127.0.0.1:11434/api/tags | grep -q 0635d9d857d497aeadba3d7d27485746c50554446f9f6ec01ef39788221adbe8
+          DIVESKY_TIME_MODEL=1 swift test --filter timeLocalPlanning

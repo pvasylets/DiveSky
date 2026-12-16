@@ -30,6 +30,30 @@ Typed command or VoiceTurn
 
 OpenDive uses a persistent Gemini Live connection for voice, window images and captions. This approach supports broader interpretation and incurs network and inference time. DiveSky uses a local path for common commands and keeps screenshots out of that path. The current model path makes a request for each proposed action and is intended for bounded tasks.
 
+## English interaction boundaries
+
+- `EnglishTranscription` uses installed on-device SpeechAnalyzer assets. The
+  legacy on-device recognizer remains available when the new module cannot
+  be prepared. `AnalyzerStream` isolates the tap buffer, bounds backlog and
+  fails the turn if processing cannot keep up. Only an explicit stop may
+  interrupt while the result is still provisional.
+- `Conversation` retains at most ten navigation actions for 30 seconds in the
+  same process. `CommandContext` owns the current control choices. A tab
+  switch can precede one viewport command in an identified browser, subject
+  to a new window observation. Manual input interrupts the chain.
+- `SurfaceWorkflow` uses `SiteNavigation` for known HTTPS destinations and
+  `SurfaceResolver` for enabled controls. Focus must resolve to a live field.
+  Ambiguous controls stop. A generic action button requires fresh approval,
+  including when it looks like a composer or playback control.
+- `Dictation` stages text and edits in memory. `DraftRevision` accepts
+  text-only output from a local planner. `EditorBinding` records process,
+  window, focused element and a transient value fingerprint. Insertion
+  checks those again after review and verifies the resulting value.
+  Partial insertion is possible if focus changes halfway through typing.
+- `ModelActivity` owns the active provider and image disclosure. Planner
+  settings checks and commands share this lifecycle. Each call has a
+  separate identity so a late cancellation cannot hide another request.
+
 ## End-to-end comparison
 
 Use the same Mac, browser, page and audio environment for both agents. Keep a clean test window so unrelated browser tabs and other apps remain outside the test.
@@ -51,3 +75,33 @@ A benchmark should verify the changed UI, not just the input event. Compare full
 ## Scope
 
 [OpenAI’s Skydive](https://openai.com/index/meet-skydive/) is the product inspiration. OpenDive is a separate community reference for the 2048 test. DiveSky is an independent implementation. It operates one selected application at a time and asks for review of model-proposed interactions. It does not reproduce Skydive’s continuous multimodal session or guarantee equivalent task coverage.
+
+## Workflow safety and feedback
+
+A browser launch can precede a restricted HTTPS continuation. The app
+checks the returned browser process, the committed outer web area and its
+URL. A typed address alone cannot establish arrival. A follow-up scroll
+can repeat a missing web-area observation three times at 35 ms intervals.
+It stops on a conflicting identity. These retries never reissue input.
+
+Every surface press goes through review, including search disclosures and
+each step of Instagram creation. Focusing a verified field is separate
+from pressing a button. A disclosure can renew the user-input guard only
+through the path that checks the new search focus. OCR repeats exact,
+unique text matching at the approved position and rechecks window geometry
+and the local image region before dispatch.
+
+A draft holds a field reference, window identity, value fingerprint and,
+for nonempty fields, a UTF-16 caret offset. Browser drafts also retain the
+outer page reference and URL. Missing caret information or a selection in
+nonempty text blocks insertion. Verification compares the resulting field
+with the entire expected value. Apps that normalize whitespace or change
+their title during typing can interrupt verification. Check the editor
+before retrying a partial insertion. Accessibility checks and event delivery
+are separate operations, so there is still a race with external changes.
+
+The console and nonactivating panel list concurrent requests independently.
+Each row identifies the provider, local or cloud execution and whether the
+request includes UI labels, an image, both or text alone. The connection
+test can be stopped even when there is no active command. Panel ordering,
+offscreen layout and the first visible frame are separate measurements.

@@ -1,4 +1,8 @@
+#if canImport(CoreGraphics)
 import CoreGraphics
+#else
+import Foundation
+#endif
 
 /// Resolve relationships between named Accessibility controls. Coordinates
 /// are evidence for choosing a control, never a click destination.

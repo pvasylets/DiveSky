@@ -1,5 +1,243 @@
 # Verification
 
+## Cloud checks for 0.3.0
+
+Candidate `ded5ef6` on `feature/english-voice-workflows` descends from
+`59557d8`. All results below are diagnostics. Release remains blocked.
+No live accounts, paid inference, real microphone input or user desktop
+windows were used. The CI app and its temporary signature stay on the runner.
+
+### Portable results
+
+Debian 13, x86_64, Swift 6.2, C.UTF-8. Release text timings include the
+first call in a batch, with no recognition, inference or desktop dispatch.
+Shared runner load varies. The tagged comparison used an isolated export
+with the CoreGraphics import replaced by Foundation for Linux.
+
+| Build and input | Observed result |
+| --- | --- |
+| v0.2.1, original corpus | 48,981/48,981 expected, p95 0.412 ms |
+| 96995af, handoff router with Linux support | 102,981/102,981 expected, p95 0.747 ms |
+| ded5ef6, same development corpus | 91,736/91,736 expected direct sequences, 0 unexpected direct of 11,245 other cases, p95 1.250 ms |
+| AndroidControl dev, previously seen | 380/390 exact, 0 wrong direct, 10 abstentions |
+| AndroidControl test, previously seen | 1,015/1,048 exact, 9 wrong direct, 24 abstentions. Two screen scrolling forms improved |
+| Broader transfer, previously seen | 11,660/12,139 expected, 30 scored wrong direct, 449 abstentions. Only the tap family is checked in 11,166 cases |
+
+The broader result regressed from 11,670 expected in the handoff notes.
+The evaluator counts a choice reply as a direct mismatch. A comparison
+with the Linux handoff router found ten ordinal click requests routed to
+choice handling in place of seven presses and three clarifications.
+A choice without a current list stops in the console. The evaluator was
+left unchanged. The Android examples are heavily skewed toward launches
+or taps. They cannot establish accuracy for 3,000 balanced human requests.
+
+`WorkflowMatrixTests` checks 30 five-step route sequences and six draft
+sequences across browser and social site combinations using a fixed revision.
+The five additional hosts exercise generic URL parsing. These tests never
+load the pages. No workflow success rate can be inferred.
+
+### Speech
+
+The portable detector replay used the 73 public read-aloud clips from
+`Tests/Speech/read_speech.py` with and without 15 dB noise. Each clip starts
+with a new detector, a virtual 32 ms clock and no partial transcripts.
+The clean reference endpoint is an energy proxy. Long prose contains
+internal pauses and is particularly unlike a short command.
+
+| Input | Command cuts | Dictation cuts | Timeouts |
+| --- | ---: | ---: | ---: |
+| Quiet before and after the onset hysteresis change | 37/73 | 4/73 | 0 |
+| Noisy before | 44/73 | 6/73 | 0 |
+| Noisy after | 40/73 | 4/73 | 0 |
+
+Completed endpoints had p95 384 ms in command mode and 864 ms in dictation
+mode. Early cuts are excluded from these percentiles and counted above.
+The readings were used for tuning. The early-cut target remains open.
+
+[Apple speech diagnostics](https://github.com/pvasylets/DiveSky/actions/runs/49790332682)
+on `2caafb2` generated 36 English examples for each of Samantha, Daniel and
+Aman locally. Detector-only replay in each mode completed 108/108 in quiet
+and 107/108 at 15 dB with no early cuts and one noisy timeout. Completed
+virtual p95 was 384 ms for commands and 864 ms for dictation.
+
+The recognition stage failed. SpeechTranscriber reported unavailable,
+and AssetInventory reported unsupported. Despite a successful locale
+reservation, the disposable application and SwiftPM helper both reported
+that they were not subscribed to transcription.en. No post-change WER,
+name accuracy, first partial or real recognizer endpoint can be reported.
+Earlier Apple silicon results below predate these changes.
+
+### Independent checks
+
+Successive reviews used frozen, reviewer-written English prompts. Once
+inspected, a set was used only for regression. Guidance scores cover
+delegation, not answer quality. Context tests simulate a successful move.
+A choice with no current list counts as a clarification.
+
+* On `7019f05`, 44/50 matched. Three wrong direct decisions among 40
+  standalone examples included a spurious application name and unresolved
+  references. A synthetic browser focus check also accepted address or tab
+  search labels. Subsequent changes require explicit consistent Find labels
+  and a complete path outside web content to the pinned window. This may
+  reject unlabeled or unfamiliar localized Find fields.
+* On `377d54d`, all 200 prior cases matched. All 16 synthetic Find checks
+  matched. The new set scored 45/50 including 27/30 standard, 4/5 ambiguous,
+  9/10 dictation, 3/3 guidance and 2/2 prohibitions. Removing three normalized
+  corpus overlaps left 42/47, 25/28 standard and zero wrong direct among 37
+  standalone cases. The linked replay matched 9/10 after the seed. Returning
+  to an app cleared history and requested clarification instead of resuming
+  a movement. The next revision added possessive sentence edits, keyboard
+  modifiers and a guard against replaying an unspecified target.
+* On `235b648`, a new reviewer froze 70 requests before reading the code.
+  The previous 50 matched in full. The new set matched 68/70. After removing
+  ten corpus matches, 58/60 matched (27/28 standard, 8/8 literal, 23/24
+  expected holds, 14 planner referrals and 10 clarifications). One further
+  normalized overlap with the prior review leaves 57/59 and 26/27 standard.
+  "Press backspace" went to planning. "Click Create post" yielded a named
+  press rather than the expected hold. Approval remains mandatory. This is
+  a route mismatch and no publication was attempted. The reviewer also
+  reproduced the 9/10 dialogue and 16/16 Find checks and exercised 100
+  isolated review cancellations. The language and context samples missed
+  their gates. Six other areas lacked complete release evidence.
+
+* On `d173900`, 60/70 matched, 50/60 excluding normalized corpus
+  overlaps. Standard commands scored 24/31 without those overlaps, with
+  two wrong or unexpected direct proposals out of 60 total. "Tap the
+  right arrow" was treated as a control label, and "Click that other
+  button" as a definite target. The following change distinguishes
+  unquoted arrow keys and rejects ambiguous references.
+
+* On `ded5ef6`, the prior set matched 69/70 with 40/40 standard and no
+  wrong direct. A fresh set matched 65/70 (37/42 standard). Excluding
+  eight normalized corpus overlaps left 57/62, including 29/34 standard,
+  8/8 literal, 10/10 holds and 10/10 clarifications. Nine went to planning
+  and 15 to clarification. One of 38 direct proposals was wrong.
+  "Tap return" targeted a control instead of the Return key. Delivery
+  was not tested. See the [independent report and replay](../Tests/External/EnglishReview/README.md).
+  The release decision below incorporates the subsequent macOS rerun.
+
+### Apple checks
+
+[macOS checks](https://github.com/pvasylets/DiveSky/actions/runs/49803434879)
+on `ded5ef6`, hosted arm64 macOS 26, Xcode 26.6, Apple Swift 6.3.3.
+The offline invocation reported 108 tests. Counting individual results
+gives 96 passed and 12 skipped, with opt-in measurements run separately.
+The 102,981-case release run had router p95 0.571 ms. The app
+passed strict signature verification in CI and Practice built successfully.
+No distribution signature or notarization was attempted.
+
+* In 32 samples the first offscreen draw took 276.66 ms and p95 was
+  6.30 ms. The two widths and motion settings exercise rendering only.
+  AppKit setup took 264.23 ms before requests. The prepared nonactivating
+  panel ordered and cleared 32 times, first 65.31 ms, p95 65.31 ms,
+  maximum 134.86 ms. Earlier runs with the same panel code reached
+  [p95 125.75 ms](https://github.com/pvasylets/DiveSky/actions/runs/49799581884)
+  and [155.99 ms](https://github.com/pvasylets/DiveSky/actions/runs/49800466490). Ordering does not time the first displayed frame.
+* Stop callback, already-recognized Stop, suspended planner cancellation,
+  between-action cancellation and pending review cancellation had p95
+  0.421, 0.340, 0.451, 0.202 and 0.167 ms respectively (32 each).
+  These timings exclude keyboard delivery and speech recognition.
+* Vision matched an isolated full Create post label at the expected
+  position and rejected partial and duplicate labels on in-memory images.
+  No captured content or click was involved.
+* [Local planning](https://github.com/pvasylets/DiveSky/actions/runs/49792275299)
+  on `2bf4628`, hosted arm64 macOS 26.7.3, Ollama 0.40.22, qwen3-vl:2b
+  (manifest 0635d9d857d4), cloud disabled, no image. All 21 complete
+  proposals selected the correct synthetic button across four repeated
+  names. The first call took 43.48 s and the following 20 had p95 9.32 s,
+  above 2.5 s. This narrow test cannot establish model accuracy.
+
+### Isolated receiving windows
+
+[Receiver run on ded5ef6](https://github.com/pvasylets/DiveSky/actions/runs/49803435080)
+used English typed commands with the planner disabled. These are actual
+application observations in disposable hosted sessions. Only fixture
+markers and aggregate measurements are reported. The job failed on Safari.
+
+| Target | Observed outcome | Limitation |
+| --- | --- | --- |
+| Practice | 5/5 sequences with verified draft value, native Find value, cancelled review, title change on approved review and reset. Switching focus to a second field during draft review left both fields unchanged and retained the draft. | Explicit selection of Draft editor was needed. Cancellation checks the title after 250 ms. |
+| TextEdit | 5/5 separate empty files. Bound draft, replacement, draft undo, approved insertion, exact field value and application undo observed. | Earlier reuse of one document produced stale binding errors. Separate file trials with overlapping app lifetimes also failed intermittently. |
+| Chrome | 35/35 expected markers across five sequences. Scroll, delayed document growth, return to top, three arrow inputs, switch to another local tab and return with the original counter intact. | Positive displacement and growth verified, not exact pixels. No remote sites or authenticated composers. |
+| Safari | 0/5 sequences completed. Stopped on the first scroll. | Both AX hit tests returned -25208. The top window at the test point had a different owner and bounds. No input was forced through. |
+
+The local page changes a delimited title marker after receiving input. For
+the downward scroll it also requires an attached new node and an increase
+in document height. Chrome command submission through console completion
+and observed marker had nearest-rank p95 283 ms (35 samples, first 1,401 ms).
+The receiver clock excludes STT and does not measure screen presentation.
+Earlier 25-marker trials on the same application code varied. One reached
+p95 1,328 ms, and one missed the first movement. See the [earlier run](https://github.com/pvasylets/DiveSky/actions/runs/49800466584).
+No browser was controlled outside the hosted runner.
+
+The synthetic matrix covers the requested application names. Actual X,
+LinkedIn, Instagram, GitHub, Reddit, YouTube, Spotify, Calendar, Maps,
+Finder, Notes, Mail, Docs, Play 2048, Opera Air and five unseen sites have
+no new end-to-end pass. Neither Chrome's local page nor the desktop test
+draft establishes that a social draft is retained in a real browser tab.
+
+### Isolated reliability
+
+The [two-hour run](https://github.com/pvasylets/DiveSky/actions/runs/49788975438)
+on the earlier `4d1e03d` completed 1,728 requests in 7,200.638 seconds
+without a crash or a failed assertion. The first attempt could not obtain
+a hosted runner. The successful retry used one ConsoleModel, ten rotating
+English inputs, a four-second sleep and cancellation every seventh iteration.
+Each iteration required no target, no lingering busy state within two seconds,
+no pending review or disclosure, no first action and at most 40 records.
+This is isolated scheduling evidence. It does not measure continuous input
+delivery, observation of unsafe effects or stability of the final candidate
+with a live target.
+
+### Release decision
+
+| Gate | Decision and missing evidence |
+| --- | --- |
+| Feedback | Over budget on some panel calls. Measure the first visible frame and cleanup on both views, including errors and reduced motion. |
+| English speech | Blocked by an unsupported transcription asset. The detector also cuts long readings early. No post-change recognizer pass. |
+| Language | Below target on the independent sample. Still missing 3,000 balanced human requests and verified coverage of 150 intents and 300 scenarios. |
+| Responsiveness | Warm complete proposals exceed budget. Speech, adjacent input and end-to-visible timing remain open. |
+| Stop | Handler and review checks only. Physical shortcut, spoken Stop, interrupted field wait, manual takeover and absence of late input still need verification. |
+| Context | Linked replay below 95%. Confirm real expiry and correction across ten delivered turns without replaying mutations. |
+| Workflows | Safari failed. The repeated three-browser, 30-sequence and five-unseen-site matrix remains incomplete. |
+| Reliability | Keep isolated console scheduling separate from continuous live target control and interactive testing. |
+
+## Earlier English workflows in development
+
+These are development observations from successive candidate builds on an
+Apple silicon Mac, macOS 26, Swift 6.4.4. They are not a release sign-off.
+Use [the acceptance criteria](acceptance.md) and [the replay guide](../Tests/Speech/README.md)
+to repeat the checks. No recordings or account data are included.
+
+| Check | Result | Limits |
+| --- | --- | --- |
+| Swift tests | 83 passed in the last standard run | Optional integrations and timed trials require environment flags |
+| Release text routing | 102,981 expected outcomes, p95 0.249 ms | 102,787 are generated, 194 handwritten. This excludes speech and execution |
+| AndroidControl | 1,013 of 1,048 exact, 9 wrong direct, 26 abstentions | Narrow selection, previously seen |
+| Broader AndroidControl diagnostic | 11,670 of 12,139 expected, 17 wrong direct, 452 abstentions | 11,166 cases check tap family only. These cannot establish target accuracy |
+| Conversational follow-ups | 31 of 70 on first review, 69 of 70 after fixes | The second result reuses the prompts. Obtain a fresh blind evaluation |
+| SpeechAnalyzer | 4.19% quiet WER and 9.43% at 15 dB on 108 synthetic clips per condition | In an earlier routing run 89 of 96 quiet commands and 71 of 96 noisy commands matched |
+| Read speech | 3.74% quiet WER and 5.74% at 15 dB over 73 clips per condition. A 313 s concatenation had 4.09% WER | Reading differs from spontaneous requests |
+| Streaming latency | 108 quiet clips, p95 first transcript 1,087 ms, end decision 462 ms, final 529 ms, no early cuts | Measured before the adaptive noise change. Repeat both conditions |
+| Local planning | 20 warm Ollama qwen3-vl:2b text requests, p95 183 ms. Initial request 10.85 s | Synthetic button selection only |
+| Thinking indicator | Offscreen p95 1.45 ms, maximum 81.1 ms across 32 draws | Real display presentation remains unmeasured |
+| Isolated console | Last checkpoint 1,100 requests, stopped before two hours | No target or real input. Repeat for the full duration |
+
+### Live observations
+
+- On Opera Air the X and LinkedIn editors received a confirmed test string.
+  Both fields were cleared afterward without publication. Instagram reached
+  its media picker without selecting a file. Site search focus was verified
+  on X, LinkedIn, Instagram, GitHub and YouTube. Dynamic feed loading could
+  still interrupt follow-up scrolling.
+- On Chrome, five six-move batches increased the score on Play 2048.
+  Five navigation sequences each on the Python tutorial and WCAG pages
+  matched all 50 expected scroll offsets. This is a narrow transfer check.
+- TextEdit received the reviewed text in a disposable document. Cold start
+  sometimes exposed the file picker late. Maps, Spotify and Reddit search
+  were not confirmed. The full cross-application matrix, a balanced blind
+  language set and continuous reliability checks are still open.
+
 ## Transfer to external instructions
 
 The [optional cross-domain evaluation](../Tests/External/README.md) compares the v0.2.0 router and subsequent changes on the same human-authored steps. The first held-out run matched 1,013 of 1,048 expected decisions, with 9 incorrect direct results and 26 abstentions. Application launches account for 684 cases. This is a narrow transfer check with only 43 distinct masked forms.

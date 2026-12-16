@@ -44,13 +44,15 @@ struct ConsoleWindow: View {
                         }.padding(14).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
                     }
                     if let pending = model.pending { review(pending) }
+                    else if let draft = model.draft { draftPanel(draft) }
                     if !model.transcript.isEmpty {
                         Label(model.transcript, systemImage: "waveform")
                             .font(.subheadline)
                             .lineLimit(3)
                             .textSelection(.enabled)
                     }
-                    if !model.status.isEmpty { status }
+                    if let request = model.thinking { ThinkingIndicator(request: request, concurrent: model.concurrentRequests) }
+                    else if !model.status.isEmpty { status }
                     results
                 }
                 .padding(22)
@@ -67,7 +69,7 @@ struct ConsoleWindow: View {
         .sheet(isPresented: $showSettings) { settings }
         .onAppear(perform: connect)
         .onExitCommand {
-            if model.busy || model.voiceSession { model.stop() }
+            if model.showHUD || model.settings.checking { model.stop() }
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             model.refresh()
@@ -147,7 +149,7 @@ struct ConsoleWindow: View {
                 .tint(model.voiceSession ? .red : nil)
                 .disabled(model.busy && !model.voiceSession)
                 Spacer(minLength: 2)
-                if model.busy {
+                if model.busy || model.settings.checking {
                     Button(action: model.stop) { Label("Stop", systemImage: "stop.fill") }
                         .buttonStyle(.glass)
                 }
@@ -306,11 +308,38 @@ struct ConsoleWindow: View {
         .padding(.vertical, 7)
     }
 
+    private func draftPanel(_ draft: Dictation) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Label(draft.active ? "Dictation" : "Paused draft", systemImage: "square.and.pencil").font(.headline)
+                Spacer()
+                Text("In DiveSky only").font(.caption).foregroundStyle(.secondary)
+            }
+            if draft.text.isEmpty {
+                Text("Dictate your text. Say “New paragraph” or “Command mode”.")
+                    .font(.subheadline).foregroundStyle(.secondary)
+            } else {
+                ScrollView { Text(draft.text).frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled) }
+                    .frame(maxHeight: 125)
+            }
+            HStack {
+                Button(draft.active ? "Pause" : "Resume") {
+                    if draft.active { model.pauseDraft() } else { model.resumeDraft() }
+                }
+                Button("Discard", role: .destructive, action: model.discardDraft)
+                Spacer()
+                Button("Review insertion", action: model.reviewDraft)
+                    .disabled(draft.text.isEmpty)
+            }.disabled(model.busy)
+        }
+        .padding(14).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+    }
+
     private func review(_ item: ConsoleModel.Pending) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Label(item.label, systemImage: "hand.raised").font(.headline)
             Text(item.target.name).font(.subheadline).foregroundStyle(.secondary)
-            if case .point(let x, let y) = item.action, let image = item.preview {
+            if let (x, y) = item.point, let image = item.preview {
                 Image(nsImage: image)
                     .resizable()
                     .aspectRatio(contentMode: .fit)
@@ -389,6 +418,14 @@ struct ConsoleWindow: View {
                 Text("Polski").tag("pl-PL")
             }
             .disabled(model.voiceSession)
+            if model.locale == "en-US" {
+                HStack {
+                    Button("Prepare English speech", action: model.prepareSpeech)
+                        .disabled(model.preparing || model.voiceSession)
+                    Text(model.assetStatus.isEmpty ? "Optional Apple download for local transcription." : model.assetStatus)
+                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+            }
             Toggle("Direct commands only", isOn: $provider.commandsOnly)
                 .disabled(model.busy || provider.checking)
                 .help("Handle supported commands on this Mac without asking a model.")
@@ -425,7 +462,11 @@ struct ConsoleWindow: View {
                     HStack {
                         Button("Test connection", action: provider.checkConnection)
                             .disabled(provider.checking || (provider.plannerBackend.isRemote && provider.providerKey.isEmpty))
-                        Text(provider.connectionStatus).font(.caption).lineLimit(3)
+                        if provider.checking, let request = model.thinking {
+                            ThinkingIndicator(request: request, concurrent: model.concurrentRequests)
+                        } else {
+                            Text(provider.connectionStatus).font(.caption).lineLimit(3)
+                        }
                     }
                 }
             }
@@ -454,7 +495,7 @@ struct ConsoleWindow: View {
         }
         hotKey.action = { [weak model] in
             guard let model else { return }
-            if model.busy || model.voiceSession {
+            if model.showHUD || model.settings.checking {
                 model.stop()
             } else {
                 model.chooseFrontmost(NSWorkspace.shared.frontmostApplication)
@@ -472,6 +513,7 @@ struct ConsoleWindow: View {
         model.sessionChanged = { [weak model, weak hud] in
             if let model { hud?.update(model: model) }
         }
+        hud.prepare(model: model)
         hud.update(model: model)
     }
 }

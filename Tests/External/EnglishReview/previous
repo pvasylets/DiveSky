@@ -1,0 +1,70 @@
+open Safari|Would you launch Safari, please?
+open Mail|Open up Mail
+open Music|Start the Music app
+open Calendar|Could you show me Calendar?
+open TextEdit|Please open TextEdit for me
+open Firefox|Launch Firefox
+open Chrome|Can you get Google Chrome open?
+open Maps|Bring Maps up
+visit youtube|Go to YouTube
+visit github|Take me to GitHub please
+visit reddit|Open the Reddit website
+visit linkedin|Visit LinkedIn
+refresh|Can you reload the page?
+nextTab|Move over to the next tab
+previousTab|Return to the previous tab
+newTab|Can I get a fresh tab?
+closeTab|Please close the tab I'm in
+back|Go back one page
+forward|Move forward a page
+zoomIn|Make the page bigger
+zoomOut|Zoom out a step
+scrollDown|Could you scroll down a bit?
+scrollUp|Scroll upwards
+bottom|Go all the way to the bottom
+top|Take me back to the top
+copy|Copy the highlighted text
+cut|Cut the selected text
+paste|Paste what I copied
+undo|Please undo my last change
+redo|Redo the last action
+save|Please save my changes
+selectAll|Select the whole document
+enter|Can you press the enter key?
+escape|Press the escape key
+right|Tap the right arrow
+down|Hit the down arrow key
+find open source|Find open source on this page
+find blue sky|Look for blue sky on the page
+find tax return|Search this page for tax return
+find pricing|Find pricing on the current page
+dict next tab|Type next tab
+dict STOP|Type STOP
+dict I can't find my keys.|Type I can't find my keys.
+dict open mail then press enter|Type open mail then press enter
+dict good night|Insert text good night
+dict Where is the exit?|Type Where is the exit?
+dict Never send it|Type Never send it
+dict Please save this file.|Type Please save this file.
+hold|I don't want you to open Calendar
+hold|Do not open a new tab
+hold|Don't hit the escape key
+hold|Please avoid pressing enter
+hold|Never click the green button
+hold|Don't you dare delete that
+hold|Can you tell me what happens if I click send?
+hold|How do I make the page bigger?
+hold|What's the easiest way to select all the text?
+hold|Did you paste it?
+hold|Would opening another tab lose my changes?
+hold|If only I could go back
+clarify|Click that other button
+clarify|Press one of them
+clarify|Open the same thing as before
+clarify|Go to the one we just used
+clarify|Do that again please
+clarify|Can you reverse that?
+clarify|Should I hit enter or escape?
+clarify|Open Maps or Calendar
+clarify|Scroll up or down
+clarify|Select either one

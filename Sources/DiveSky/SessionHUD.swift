@@ -3,13 +3,41 @@ import SwiftUI
 
 @MainActor
 final class SessionHUD {
-    private var window: NSPanel?
+    private(set) var window: NSPanel?
+
+    private var delay: Task<Void, Never>?
+
+    /// Construct the nonactivating panel when connecting the console,
+    /// without ordering it onscreen or starting any provider request.
+    func prepare(model: ConsoleModel) {
+        guard window == nil else { return }
+        let panel = create(model: model)
+        panel.contentView?.layoutSubtreeIfNeeded()
+        panel.displayIfNeeded()
+        // Resolve SwiftUI text and symbol resources before the first call.
+        // This offscreen view is never attached to a visible window.
+        let preview = ThinkingIndicator(request: ModelRequest(provider: .apple, image: false), suppressMotion: true)
+        let host = NSHostingView(rootView: preview.frame(width: 290, height: 62))
+        host.layoutSubtreeIfNeeded()
+    }
 
     func update(model: ConsoleModel) {
+        delay?.cancel()
         guard model.showHUD else {
             window?.orderOut(nil)
             return
         }
+        if !model.voiceSession && model.thinking == nil && window?.isVisible != true {
+            delay = Task { [weak self, weak model] in
+                do { try await Task.sleep(for: .milliseconds(130)) } catch { return }
+                if let model, model.showHUD { self?.show(model) }
+            }
+        } else {
+            show(model)
+        }
+    }
+
+    private func show(_ model: ConsoleModel) {
         let panel = window ?? create(model: model)
         if let screen = NSScreen.screens.first(where: { $0.frame.contains(NSEvent.mouseLocation) }) ?? NSScreen.main {
             let frame = screen.visibleFrame
@@ -43,32 +71,37 @@ private struct HUDContent: View {
     private let accent = Color(red: 0.80, green: 0.69, blue: 0.49)
 
     var body: some View {
-        let speaking = model.voiceSession && !model.transcript.isEmpty && !model.isError
+        let speaking = model.voiceSession && !model.busy && !model.transcript.isEmpty && !model.isError
         HStack(spacing: 16) {
-            if model.voiceSession {
-                HStack(spacing: 2) {
-                    ForEach(model.levels.indices, id: \.self) { i in
-                        Capsule()
-                            .fill(accent)
-                            .frame(width: 3, height: 5 + CGFloat(model.levels[i]) * 33)
-                    }
-                }
-                .animation(.linear(duration: 0.05), value: model.levels)
-                .accessibilityLabel("Microphone level")
+            if let request = model.thinking {
+                ThinkingIndicator(request: request, concurrent: model.concurrentRequests)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             } else {
-                Image(systemName: "cursorarrow.rays")
-                    .font(.title2).foregroundStyle(accent)
+                if model.voiceSession {
+                    HStack(spacing: 2) {
+                        ForEach(model.levels.indices, id: \.self) { i in
+                            Capsule()
+                                .fill(accent)
+                                .frame(width: 3, height: 5 + CGFloat(model.levels[i]) * 33)
+                        }
+                    }
+                    .animation(.linear(duration: 0.05), value: model.levels)
+                    .accessibilityLabel("Microphone level")
+                } else {
+                    Image(systemName: "cursorarrow.rays")
+                        .font(.title2).foregroundStyle(accent)
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(speaking ? model.transcript : model.status)
+                        .font(.system(size: speaking ? 22 : 17, weight: .semibold))
+                        .lineLimit(1).truncationMode(.middle)
+                    Text(speaking ? model.status : model.target?.name ?? "DiveSky")
+                        .font(.system(size: 13))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            VStack(alignment: .leading, spacing: 2) {
-                Text(speaking ? model.transcript : model.status)
-                    .font(.system(size: speaking ? 22 : 17, weight: .semibold))
-                    .lineLimit(1).truncationMode(.middle)
-                Text(speaking ? model.status : model.target?.name ?? "DiveSky")
-                    .font(.system(size: 13))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
             Button(action: model.stop) {
                 Image(systemName: "stop.fill").frame(width: 32, height: 32)
                     .background(.white.opacity(0.13), in: Circle())

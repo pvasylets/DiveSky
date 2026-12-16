@@ -1,0 +1,305 @@
+{
+  "groups": {
+    "article": "|a|the|this|my|the current",
+    "select": "select|highlight|mark",
+    "move": "go to|move over to|switch over to|jump to|take me to|get me to|move to|move the cursor to|move my cursor to|put the cursor at|place the cursor at|navigate to|switch to|head to|bring me to",
+    "show": "show|show me|display|list|list out|let me see|pull up|bring up",
+    "create": "open|open up|create|make|start|give me|bring up",
+    "tab": "tab|browser tab",
+    "page": "tab|webpage|web page|page|browser tab|website",
+    "selected": "selection|highlighted text|selected text|selected part|highlighted part|selected content",
+    "app": "application|app|program",
+    "address": "address bar|url bar|location bar|address field|url field|web address",
+    "line": "line|line of text"
+  },
+  "rules": [
+    {
+      "action": "scroll.down",
+      "slots": ["can i see|could i see|may i see", "|a few|some", "more", "posts|items|results|articles|stories|comments|updates|entries|photos|pictures|videos"]
+    },
+    {
+      "action": "navigate.bottom",
+      "slots": ["scroll|go", "|right|straight|all the way", "down to", "the bottom|the end", "|of the page"]
+    },
+    {
+      "action": "navigate.top",
+      "slots": ["scroll|go", "|right|straight|all the way", "up to", "the top|the beginning", "|of the page"]
+    },
+    {
+      "action": "shortcut.newTab",
+      "slots": ["could i get|can i get|may i have", "a|another", "new|fresh|blank|empty", "$tab"]
+    },
+    {
+      "action": "shortcut.newTab",
+      "slots": ["get|start", "a|another", "new|fresh|blank|empty", "$tab", "going|open"]
+    },
+    {
+      "action": "shortcut.newTab",
+      "slots": ["$create", "a|another|one|one more|", "new|fresh|blank|empty", "$tab"]
+    },
+    {
+      "action": "shortcut.newTab",
+      "slots": ["$create", "another|one more", "$tab"]
+    },
+    {
+      "action": "shortcut.reopenTab",
+      "slots": ["restore|reopen|bring back|get back|recover|open again", "$article", "last|last closed|recently closed|most recently closed|closed|previously closed", "$tab"]
+    },
+    {
+      "action": "shortcut.reopenTab",
+      "slots": ["restore|reopen|bring back|get back", "the|that", "$tab", "i closed|i just closed|i closed by mistake|i accidentally closed"]
+    },
+    {
+      "action": "key.closeTab",
+      "slots": ["close|shut", "the", "$tab", "i'm looking at|i am looking at|i have open|i'm in|i am in"]
+    },
+    {
+      "action": "key.closeTab",
+      "slots": ["close|shut|close out of", "the|this|my|the current|the active", "$tab"]
+    },
+    {
+      "action": "shortcut.reload",
+      "slots": ["give", "this|the|the current", "$page", "a refresh|a reload"]
+    },
+    {
+      "action": "shortcut.reload",
+      "slots": ["reload|refresh|refresh the contents of|reload the contents of", "$article", "$page"]
+    },
+    {
+      "action": "shortcut.reload",
+      "slots": ["reload|refresh", "the|this", "$page", "i'm looking at|i'm on|i am on|i have open|i'm in|i am in"]
+    },
+    {
+      "action": "shortcut.bookmark",
+      "slots": ["bookmark|add a bookmark for|save a bookmark for", "$article", "$page"]
+    },
+    {
+      "action": "shortcut.bookmark",
+      "slots": ["add|save", "this|the current", "$page", "to bookmarks|to my bookmarks|as a bookmark"]
+    },
+    {
+      "action": "shortcut.address",
+      "slots": ["$move", "$article", "$address"]
+    },
+    {
+      "action": "shortcut.address",
+      "slots": ["focus|focus on|select|highlight|activate|click in|put the cursor in|put my cursor in|move the cursor to|move my cursor to", "$article", "$address"]
+    },
+    {
+      "action": "navigate.nextTab",
+      "slots": ["$move", "the|my|", "next|following", "$tab"]
+    },
+    {
+      "action": "navigate.previousTab",
+      "slots": ["$move", "the|my|", "previous|preceding", "$tab"]
+    },
+    {
+      "action": "navigate.nextTab",
+      "slots": ["move|switch|go|jump", "one|a", "$tab", "right|to the right|over to the right"]
+    },
+    {
+      "action": "navigate.previousTab",
+      "slots": ["move|switch|go|jump", "one|a", "$tab", "left|to the left|over to the left"]
+    },
+    {
+      "action": "key.goBack",
+      "slots": ["go|get|navigate|move|take me|bring me", "back to", "the|", "previous|last", "screen|page|view", "|of the app|in this app|in the app"]
+    },
+    {
+      "action": "key.goBack",
+      "slots": ["go|navigate|take me|bring me|move", "back", "one page|by one page|a page|in history|in the browser|to the previous page"]
+    },
+    {
+      "action": "navigate.forward",
+      "slots": ["go|navigate|take me|bring me|move", "forward", "one page|by one page|a page|in history|in the browser|to the next page"]
+    },
+    {
+      "action": "key.goBack",
+      "slots": ["$move", "the|my", "previous page|last page i visited"]
+    },
+    {
+      "action": "navigate.find",
+      "slots": ["open|activate|focus|show|bring up", "$article", "find bar|find dialog|page search|find in page"]
+    },
+    {
+      "action": "navigate.find",
+      "slots": ["activate|focus|show|bring up", "$article", "search bar"]
+    },
+    {
+      "action": "navigate.find",
+      "slots": ["open", "|a|this|my|the current", "search bar"]
+    },
+    {
+      "action": "navigate.find",
+      "slots": ["find|search|look for text", "in|on|within", "this|the|the current", "page|document|window"]
+    },
+    {
+      "action": "key.escape",
+      "slots": ["dismiss|close|exit|hide", "$article", "search|find bar|find dialog|search bar"]
+    },
+    {
+      "action": "shortcut.nextMatch",
+      "slots": ["$move", "the|", "next|following", "match|search match|search result|occurrence"]
+    },
+    {
+      "action": "shortcut.previousMatch",
+      "slots": ["$move", "the|", "previous|preceding", "match|search match|search result|occurrence"]
+    },
+    {
+      "action": "shortcut.zoomIn",
+      "slots": ["zoom in|increase the zoom|zoom in on this page", "|a little|a little bit|a bit|just a bit|just a little|just a little bit|slightly|a step|one step|one notch|one level"]
+    },
+    {
+      "action": "shortcut.zoomOut",
+      "slots": ["zoom out|decrease the zoom|zoom out of this page", "|a little|a little bit|a bit|just a bit|just a little|just a little bit|slightly|a step|one step|one notch|one level"]
+    },
+    {
+      "action": "shortcut.zoomIn",
+      "slots": ["make", "it|this|the text|the page|everything|this page", "|a bit|slightly|a little", "bigger|larger"]
+    },
+    {
+      "action": "shortcut.zoomOut",
+      "slots": ["make", "it|this|the text|the page|everything|this page", "|a bit|slightly|a little", "smaller"]
+    },
+    {
+      "action": "shortcut.actualSize",
+      "slots": ["put|set|change", "the zoom|the zoom level|the page zoom", "back to|to", "normal|100%|100 percent|its original size"]
+    },
+    {
+      "action": "shortcut.actualSize",
+      "slots": ["reset|restore|reset the|restore the", "page zoom|zoom level|zoom|original size|default zoom"]
+    },
+    {
+      "action": "shortcut.actualSize",
+      "slots": ["return to|go back to|zoom to|reset zoom to", "actual size|normal size|100%|100 percent|one hundred percent"]
+    },
+    {
+      "action": "shortcut.selectAll",
+      "slots": ["$select", "all|all the|all of the|all of this|all of that|the entire|the whole", "text|content|document|page"]
+    },
+    {
+      "action": "shortcut.selectAll",
+      "slots": ["$select", "the whole thing|the entire thing"]
+    },
+    {
+      "action": "shortcut.selectAll",
+      "slots": ["$select", "everything|all text|all the text|all", "here|in this window|on this page|in this document|in the field|in this field"]
+    },
+    {
+      "action": "shortcut.copy",
+      "slots": ["copy|copy over", "$article", "$selected", "|to the clipboard|to my clipboard"]
+    },
+    {
+      "action": "shortcut.copy",
+      "slots": ["copy", "it|this|that|what i selected|what i highlighted|what i've selected|what i've highlighted|what i just highlighted|what i just selected|what's selected|what's highlighted", "|to my clipboard|to the clipboard"]
+    },
+    {
+      "action": "shortcut.cut",
+      "slots": ["cut|cut out", "$article", "$selected"]
+    },
+    {
+      "action": "shortcut.paste",
+      "slots": ["paste|paste in", "it|that|this|the clipboard|from my clipboard|from the clipboard|what i copied|what i just copied|what i have copied|what i've copied|what's on my clipboard", "|here|in here|right here|at the cursor|into this field"]
+    },
+    {
+      "action": "shortcut.undo",
+      "slots": ["undo|revert|reverse|take back|roll back", "my|the|my last|the last|the most recent|that last|that", "edit|action|change|thing i did"]
+    },
+    {
+      "action": "shortcut.redo",
+      "slots": ["redo|reapply", "what i just undid|what i undid|that last thing"]
+    },
+    {
+      "action": "shortcut.redo",
+      "slots": ["redo|reapply", "my|the|my last|the last|the most recent|that last|that", "edit|action|change"]
+    },
+    {
+      "action": "shortcut.save",
+      "slots": ["save", "$article", "document|file|changes|work"]
+    },
+    {
+      "action": "shortcut.print",
+      "slots": ["print|open the print dialog for", "$article", "document|page|file|webpage"]
+    },
+    {
+      "action": "shortcut.bold",
+      "slots": ["make", "this|it|that|the selection|the selected text|the highlighted text", "bold|boldface"]
+    },
+    {
+      "action": "shortcut.italic",
+      "slots": ["make", "this|it|that|the selection|the selected text|the highlighted text", "italic|italics|italicized"]
+    },
+    {
+      "action": "shortcut.underline",
+      "slots": ["underline|add an underline to", "it|this|that|the selection|the selected text|the highlighted text"]
+    },
+    {
+      "action": "shortcut.lineStart",
+      "slots": ["$move", "the|", "start|beginning", "of", "$article", "$line"]
+    },
+    {
+      "action": "shortcut.lineEnd",
+      "slots": ["$move", "the|", "end", "of", "$article", "$line"]
+    },
+    {
+      "action": "shortcut.previousWord",
+      "slots": ["move|go|jump|move the cursor", "a word|one word", "left|to the left|back|backward"]
+    },
+    {
+      "action": "shortcut.nextWord",
+      "slots": ["move|go|jump|move the cursor", "a word|one word", "right|to the right|forward"]
+    },
+    {
+      "action": "shortcut.selectLeft",
+      "slots": ["$select", "one|the|a", "letter|character", "to the left|on the left"]
+    },
+    {
+      "action": "shortcut.selectRight",
+      "slots": ["$select", "one|the|a", "letter|character", "to the right|on the right"]
+    },
+    {
+      "action": "shortcut.previousField",
+      "slots": ["$move", "the|", "previous|preceding", "field|input|text field"]
+    },
+    {
+      "action": "key.tab",
+      "slots": ["$move", "the|", "next|following", "field|input|text field"]
+    },
+    {
+      "action": "key.newDocument",
+      "slots": ["$create", "a|another|", "new|fresh|blank|empty", "document|file"]
+    },
+    {
+      "action": "shortcut.preferences",
+      "slots": ["open|show|bring up|go to", "this app's|the app's|application|the application|app", "preferences|settings"]
+    },
+    {
+      "action": "shortcut.hide",
+      "slots": ["hide", "this|the|the current|the active", "$app"]
+    },
+    {
+      "action": "shortcut.minimize",
+      "slots": ["minimize|minimise|miniaturize", "the|the active|the current|this|my", "window"]
+    },
+    {
+      "action": "shortcut.fullScreen",
+      "slots": ["toggle|switch in and out of", "full screen|fullscreen|full screen mode|fullscreen mode"]
+    },
+    {
+      "action": "inspect",
+      "slots": ["$show", "|all|the|all the|the available|the visible|the clickable", "controls|buttons|interactive elements|clickable elements|links", "|here|in this window|on screen|on this page|on the screen"]
+    },
+    {
+      "action": "inspect",
+      "slots": ["what|which", "buttons|links|controls|interactive elements", "can i click|are available|can i use|do i have|are visible|are there", "|here|on this page|in this window|on screen"]
+    },
+    {
+      "action": "inspect",
+      "slots": ["what can i click|what can i click on|tell me what i can click on|show me what i can click|show me what i can click on|show me what's clickable", "|here|on this page|in this window|on screen"]
+    },
+    {
+      "action": "readWindow",
+      "slots": ["read|read out|read back|read me|read out loud", "the text|the visible text|the words|what's|what is", "here|in this window|on screen|on this page|on the screen|on my screen|in the current window"]
+    }
+  ]
+}

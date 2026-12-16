@@ -14,6 +14,7 @@ public enum Action: Equatable, Sendable {
     case shortcut(Shortcut)
     case navigate(Navigation)
     case inspect
+    case surface(SurfaceIntent)
     case readWindow
 
     public var label: String {
@@ -30,6 +31,7 @@ public enum Action: Equatable, Sendable {
         case .scrollBy(let direction, let amount): "Scroll \(direction.rawValue) \(amount.label)"
         case .shortcut(let command): command.rawValue
         case .navigate(let navigation): navigation.rawValue
+        case .surface(let intent): intent.rawValue
         case .inspect: "Show controls"
         case .readWindow: "Read window text"
         }
@@ -81,7 +83,8 @@ public enum CommandParser {
         case "open twitter", "open x", "open твиттер", "открой твиттер": return website("x.com/home").map(Action.visit)
         case "open instagram", "open инстаграм", "open инста", "открой инстаграм": return website("www.instagram.com").map(Action.visit)
         case "open linkedin", "open linked in", "open линкедин", "открой linkedin", "открой линкедин": return website("www.linkedin.com/feed/").map(Action.visit)
-        case "open 2048", "open 20 48", "open twenty forty eight", "open twenty forty-eight", "open 2,048", "открой 2048": return website("play2048.co").map(Action.visit)
+        case "open google docs": return website("docs.google.com/document/").map(Action.visit)
+        case "open play 2048", "open 2048", "open 20 48", "open twenty forty eight", "open twenty forty-eight", "open 2,048", "открой 2048": return website("play2048.co").map(Action.visit)
         case "scroll up", "прокрути вверх": return .scroll(.up)
         case "scroll down", "прокрути вниз": return .scroll(.down)
         default: break
@@ -276,8 +279,29 @@ public enum ControlMatcher {
 }
 
 public enum ActionReview {
+    public static func sensitive(_ name: String) -> Bool {
+        let terms = Set(name.lowercased().split { !$0.isLetter })
+        return !terms.isDisjoint(with: ["send", "share", "post", "publish", "submit", "delete", "remove",
+            "buy", "purchase", "pay", "transfer", "confirm", "subscribe", "follow", "connect", "like",
+            "repost", "retweet", "tweet", "discard", "deactivate", "block", "unblock", "unfollow",
+            "unsubscribe", "reply", "forward", "comment", "invite", "approve", "accept", "reject",
+            "unlike", "report", "disconnect", "upload", "erase", "overwrite", "checkout", "order",
+            "отправить", "опубликовать", "удалить", "wyślij", "opublikuj", "usuń"])
+    }
+
+    /// Unknown button labels and non-English verbs must not evade review.
+    /// Focusing a text field remains direct. Site navigation is separately
+    /// resolved through the restricted set of surface intents.
+    public static func reviewsControl(_ control: Control) -> Bool {
+        !["AXTextField", "AXTextArea", "AXSearchField", "AXComboBox"].contains(control.role)
+            || sensitive(control.name)
+    }
+
     public static func needsApproval(_ action: Action, planned: Bool) -> Bool {
         if case .shortcut(let command) = action { return planned || command.review }
+        if action == .key(.enter) || action == .key(.space) { return true }
+        if case .pressText = action { return true }
+        if case .press(let name) = action, sensitive(name) { return true }
         guard planned else { return false }
         switch action {
         case .type, .key, .navigate, .scroll, .scrollBy, .shortcut: return true
@@ -285,7 +309,7 @@ public enum ActionReview {
             // A model proposing a click cannot know what arbitrary UI will do.
             // Review the actual element and app immediately before execution.
             return true
-        case .open, .visit, .inspect, .readWindow: return false
+        case .open, .visit, .inspect, .readWindow, .surface: return false
         }
     }
 }

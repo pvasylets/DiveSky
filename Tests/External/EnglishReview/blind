@@ -1,0 +1,70 @@
+open Safari|Please start Safari
+open Notes|Can you launch Notes for me?
+open Chrome|Could you bring up Chrome?
+open Calendar|Open the Calendar app
+open Finder|Please get Finder open
+open Music|Show me the Music app
+open Calculator|Can you start Calculator?
+open Maps|Open up Maps please
+visit github|Navigate to GitHub
+visit reddit|Can you take me to Reddit?
+visit youtube|Show me YouTube
+visit linkedin|Go to LinkedIn for me
+newTab|Start a new tab
+closeTab|Close the current tab please
+nextTab|Can you take me to the next tab?
+previousTab|Switch back one tab
+back|Can you go back a page?
+forward|Go one page forward
+reload|Please refresh the current page
+zoomIn|Zoom in one step
+zoomOut|Make this page smaller
+scrollUp|Scroll up a tiny bit
+scrollDown|Could you move down the page?
+top|Go back to the very top
+bottom|Show me the bottom of the page
+copy|Can you copy the selection?
+paste|Put what I copied here
+cut|Please cut this selection
+selectAll|Select everything in this document
+undo|Undo what I just did
+redo|Please redo that change
+save|Save the current document
+up|Tap the up arrow
+left|Please hit the left arrow key
+right|Press the right arrow once
+enter|Tap return
+escape|Could you hit Escape?
+space|Hit the spacebar
+find ocean waves|Search this page for ocean waves
+find terms of use|Find terms of use on this page
+find red shoes|Look for red shoes on this page
+find keyboard|Find keyboard on the page
+dict Go to YouTube|Type Go to YouTube
+dict Click Create post|Type Click Create post
+dict Do not copy me.|Type Do not copy me.
+dict One, two, three.|Insert text One, two, three.
+dict Next line|Type Next line
+dict I'm back|Type I'm back
+dict cancel the last command|Type cancel the last command
+dict press return now|Type press return now
+hold|I never asked you to open Maps
+hold|Don't create a post
+hold|Please don't press space
+hold|Do not click the Post button
+hold|Don't ever send that message
+hold|Why did you switch tabs?
+hold|Can you show me how to copy this?
+hold|What does create post do?
+hold|I was going to say scroll up
+hold|Can I undo a paste?
+clarify|Click the other one please
+clarify|Press that same button
+clarify|Open the previous one
+clarify|Choose that one
+clarify|Do it one more time
+clarify|Can you repeat the last move?
+clarify|Click either of those
+clarify|Open Finder or Notes
+clarify|Go forward or back
+clarify|Press the up or down arrow
