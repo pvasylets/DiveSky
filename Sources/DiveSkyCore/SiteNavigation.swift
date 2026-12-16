@@ -14,9 +14,14 @@ public enum SiteNavigation {
     }
 
     private static let named = WholePhrase(#"(x|twitter|linkedin|instagram|reddit|youtube|github|google docs|play 2048)(?: website| site| in (?:the |my )?browser)"#)
-    private static let feed = WholePhrase(#"(x|twitter|linkedin|instagram|reddit) (?:home feed|feed|timeline)"#)
+    private static let feed = WholePhrase(#"(x|twitter|linkedin|instagram|reddit)(?:['’]s)? (?:home feed|feed|timeline)"#)
+
+    private static let community = WholePhrase(#"(?:r/)?([a-z0-9_]{3,21}) (?:community|subreddit) on reddit"#)
 
     static func namedSite(_ words: String) -> Action? {
+        if let name = community.capture(words), let url = URL(string: "https://www.reddit.com/r/\(name)/") {
+            return .visit(url)
+        }
         guard let site = named.capture(words) ?? feed.capture(words),
               case .visit(let url) = CommandParser.parse("open " + site) else { return nil }
         return .visit(url)
@@ -27,6 +32,11 @@ public enum SiteNavigation {
     static func scoped(_ input: String) -> [Action]? {
         let lower = input.lowercased()
         for name in ["x", "twitter", "instagram", "linkedin", "reddit", "youtube", "github"] {
+            let prefix = "search " + name + " for "
+            if lower.hasPrefix(prefix), input.count > prefix.count,
+               case .visit(let home) = CommandParser.parse("open " + name) {
+                return [.visit(home), .surface(.search), .type(String(input.dropFirst(prefix.count)))]
+            }
             let endings = [" on " + name, " in " + name]
             guard let suffix = endings.first(where: lower.hasSuffix), case .visit(let home) = CommandParser.parse("open " + name) else { continue }
             let request = String(input.dropLast(suffix.count))

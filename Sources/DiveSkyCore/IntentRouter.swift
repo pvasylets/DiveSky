@@ -17,6 +17,7 @@ public enum IntentRouter {
     private static let suffix = expression(#"(?:,?\s+(?:please|for me|right now|thanks|пожалуйста|proszę|prosze))?[.!?, ]+$|,?\s+(?:please|for me|right now|thanks|пожалуйста|proszę|prosze)$"#)
     private static let ambiguous = expression(#"(?:^|[\s,])(?:or|или|либо|не|нет|ни|don['’]t|dont|not|never|instead of|кроме|кроме как|nie|nigdy|albo|lub|czy|bez|except|unless|if|если|jesli|without|neither|nor|no|cannot|can't|shouldn't|but|но|ale)(?:[\s,]|$)"#)
     private static let launch = expression(#"^(?:open(?: up)?|firing up|launch|start(?: up)?|navigate to|visit|browse to|go over to|go back to|get me into|switch over to|jump to|bring up|bring back|load|fire up|show(?: me)?|take me to|switch to|go to|открой(?:-ка)?|открыть|покажи(?:-ка)?|показать|запусти|запустить|перейди (?:в|на)|переключись на|переключись в|зайди (?:в|на)|посмотреть|otw[oó]rz|uruchom|poka[zż]|prze[j]?d[zź] (?:do|na)|wejd[zź] (?:do|na)|odpal|bring me to|pull up|head to)(?:\s+(?:my|the|мне|мой|mi))?(?:,? пожалуйста,?)?\s+"#)
+    private static let blankDocument = WholePhrase(#"(?:open|launch|start) (notes|textedit|text edit),? (?:and then|then|and) (?:open|make|create|start) (?:a )?(?:new|blank) (note|document)"#)
     private static let foreground = expression(#"^(?:bring|move|send|switch) (?:my |the )?(.+?) to (?:the )?(?:front|foreground)$"#)
     private static let unnamed = WholePhrase(#"(?:click|tap|нажми|кликни|kliknij|press|activate|hit|choose|select|focus|push)(?: on| на| w)?(?: the)?(?: first| second| third| last| next| previous| правую| левую)? (?:link|button|field|text field|text box|option|кнопку|ссылку|поле|это|it|that|there|przycisk|pole|to)"#)
     private static let control = expression(#"^(?:press|activate|hit|choose|select|focus(?: on)?|push)\s+(?=(?:the )?(?:button|link|field|text field|text box|tab|option) )"#)
@@ -71,6 +72,11 @@ public enum IntentRouter {
         }
         let utterance = replyWords(rest)
         let scoped = removing(suffix, from: removing(prefix, from: rest))
+        if let app = blankDocument.capture(utterance), let kind = blankDocument.capture(utterance, index: 2),
+           (app == "notes") == (kind == "note") {
+            return .direct([.open(app == "notes" ? "Notes" : "TextEdit"), .key(.newDocument)])
+        }
+        if FieldLanguage.ambiguousSearch(scoped) { return ask }
         if let route = FieldLanguage.search(scoped) ?? SiteNavigation.scoped(scoped) {
             return .direct(route)
         }

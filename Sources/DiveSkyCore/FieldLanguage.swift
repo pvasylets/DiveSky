@@ -15,6 +15,11 @@ enum FieldLanguage {
     ]
     private static let trailingApp = WholePhrase(#"(?i)(?:search for|look up|find) (.+) (?:on|in) (spotify|maps)"#)
 
+    // A literal "apple or pear" remains a query. Two competing destinations
+    // or a condition on executing the search require clarification.
+    private static let uncertainSearch = WholePhrase(#"(?i)(?:(?:open|launch|start) (?:the )?(?:spotify|maps)(?: app)?,? (?:and then|then|and) )?(?:search|look up|find) .+ (?:unless .+|if (?:you|we|i|it).+|(?:maps|spotify|github|reddit|x|youtube|instagram|linkedin) or (?:maps|spotify|github|reddit|x|youtube|instagram|linkedin))"#)
+    static func ambiguousSearch(_ phrase: String) -> Bool { uncertainSearch.match(phrase) != nil }
+
     static func search(_ phrase: String) -> [Action]? {
         func steps(_ app: String, _ query: String) -> [Action] {
             let music = app.lowercased() == "spotify"
@@ -35,6 +40,7 @@ enum FieldLanguage {
         let lower = phrase.lowercased()
         guard ["type ", "enter ", "input "].contains(where: lower.hasPrefix),
               !lower.hasPrefix("type the following "), !lower.hasPrefix("type exactly "),
+              !lower.hasPrefix("type exactly:"), !lower.hasPrefix("type exactly："),
               !lower.hasPrefix("type the words "), !lower.hasPrefix("enter text "),
               !lower.hasPrefix("input text ") else { return nil }
         if fieldOnly.match(lower.trimmingCharacters(in: CharacterSet(charactersIn: " .!?"))) != nil {

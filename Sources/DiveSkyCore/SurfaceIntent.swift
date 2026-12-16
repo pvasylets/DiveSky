@@ -167,7 +167,7 @@ enum SurfaceLanguage {
         case "trending page", "trending videos", "trending": intent = .trending
         case "following feed": intent = .following
         case "for you feed", "for you tab", "recommended feed": intent = .forYou
-        case "issues", "issues tab", "repository issues", "open issues": intent = .issues
+        case "issues", "issues tab", "repository issues", "open issues", "issues for this repository", "issues in this repository": intent = .issues
         case "pull requests", "pull requests tab": intent = .pullRequests
         case "readme", "readme file", "repository readme", "readme.md": intent = .readme
         case "code tab", "repository files": intent = .files

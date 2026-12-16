@@ -29,7 +29,7 @@ enum NavigationReply {
                 return .followUp(action)
             }
         }
-        if repeatRequest.match(words) != nil || ["another one like that", "carry on", "continue from there", "keep going that way"].contains(words) {
+        if repeatRequest.match(words) != nil || ["one more time in that direction", "continue the same way", "another one like that", "carry on", "continue from there", "keep going that way"].contains(words) {
             return repeatStep(false)
         }
         if reverseRequest.match(words) != nil { return repeatStep(true) }
@@ -41,7 +41,7 @@ enum NavigationReply {
             guard case .tab = previous else { return missing }
             return repeatStep(false)
         }
-        if ["back up the same amount", "and the same amount in reverse", "the same distance in reverse", "reverse that last scroll", "reverse the last scroll", "back up by that much", "scroll the other way", "scroll the same way"].contains(words) {
+        if ["undo that scroll", "back the other way by that much", "back up the same amount", "and the same amount in reverse", "the same distance in reverse", "reverse that last scroll", "reverse the last scroll", "back up by that much", "scroll the other way", "scroll the same way"].contains(words) {
             guard previous?.scrollDirection != nil else { return missing }
             return repeatStep(words != "scroll the same way")
         }
@@ -77,7 +77,7 @@ enum NavigationReply {
         case "a bit more", "a little more", "a little bit more", "a bit further", "a little further",
              "a little farther", "a touch more", "a tiny bit more", "еще чуть-чуть", "jeszcze troche":
             return .resize(.small)
-        case "half a page more", "another half page", "another half a page", "half a page further":
+        case "another half screen", "another half a screen", "half a screen more", "half a page more", "another half page", "another half a page", "half a page further":
             return .resize(.half)
         case "keep scrolling", "continue scrolling":
             return .continueScroll

@@ -58,13 +58,13 @@ public struct VoiceTurn: Sendable {
         return requireAddress ? nil : phrase
     }
 
-    private static let stopRequest = WholePhrase(#"(?:(?:hey|wait|okay|ok|no|please|just|can you|could you|would you) ){0,3}(?:stop(?: (?:what (?:you['’]re|you are) doing|that|this|right there|there|everything|doing (?:it|that|this)|(?:the |this |that |the current )?(?:action|command|scroll|scrolling|movement|task|playback)))?|cancel(?: (?:the whole thing|that|this|it|everything|(?:the |this |the current )?(?:action|task|operation|command|request)))?|hold (?:on|up|it)(?: (?:for )?(?:a|one) (?:sec|second|moment))?|pause (?:there|that|for a second)|never ?mind(?: that)?)(?: (?:please|now|right now|thanks|immediately)){0,2}"#)
+    private static let stopRequest = WholePhrase(#"(?:(?:hey|wait|okay|ok|no|please|just|can you|could you|would you) ){0,3}(?:stop(?: (?:what(?:ever)? (?:you['’]re|you are) doing|that|this|right there|there|everything|doing (?:it|that|this)|(?:the |this |that |the current )?(?:action|command|scroll|scrolling|movement|task|playback)))?|(?:cancel|abort)(?: (?:the whole thing|that|this|it|everything|(?:the |this |the current )?(?:action|task|operation|command|request)))?|hold (?:on|up|it)(?: (?:for )?(?:a|one) (?:sec|second|moment))?|pause (?:there|that|for a second)|never ?mind(?: that)?)(?: (?:please|now|right now|thanks|immediately)){0,2}"#)
 
     public static func isStop(_ text: String) -> Bool {
         let normalized = CommandParser.canonical(text)
             .trimmingCharacters(in: CharacterSet(charactersIn: ".!?, "))
         let words = normalized.replacingOccurrences(of: ", ", with: " ")
-        if stopRequest.match(words) != nil { return true }
+        if stopRequest.match(words) != nil || ["don’t do that stop", "don't do that stop", "do not do that stop"].contains(words) { return true }
         return ["stop that", "stop this", "stop scrolling", "please stop scrolling", "stop moving",
                 "stop whatever you're doing", "stop whatever you’re doing", "stop what you're doing",
                 "hold on", "hold it", "stop the action", "cancel this action", "cancel the action",

@@ -326,3 +326,17 @@ import Testing
     #expect(EditorPolicy.expectedValue(before: "Hi", caret: 2, inserting: "Hi") == "HiHi")
     #expect(EditorPolicy.expectedValue(before: "", caret: nil, inserting: "Hi") == "Hi")
 }
+
+@Test func literalMarkersAndConditionalSearchCannotRedirectText() {
+    #expect(IntentRouter.route("Type exactly: X and Y in the search bar") ==
+            .direct([.type("X and Y in the search bar")]))
+    for phrase in ["Search for a trail on Maps or Spotify", "Open Spotify then search for jazz unless you're offline"] {
+        guard case .clarify = IntentRouter.route(phrase) else { Issue.record("Ambiguous search"); continue }
+    }
+    for phrase in ["Please abort the current action", "Stop whatever you're doing right now", "Don't do that, stop!"] {
+        #expect(IntentRouter.route(phrase) == .stop)
+    }
+    var draft = Dictation(editor: UUID())
+    #expect(draft.hear("Literal: command mode, switch tabs.") == .updated)
+    #expect(draft.text == "command mode, switch tabs." && draft.active)
+}

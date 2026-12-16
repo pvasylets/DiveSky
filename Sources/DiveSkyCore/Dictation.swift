@@ -28,7 +28,7 @@ public struct Dictation: Equatable, Sendable {
         return .updated
     }
 
-    private static let restore = WholePhrase(#"(?:(?:actually|please),? )?(?:keep|restore|use|put back|bring back|go back to) (?:my |the )?(?:original )?(?:first|1st|opening) (?:sentence|paragraph)(?: as it was)?"#)
+    private static let restore = WholePhrase(#"(?:(?:actually|please),? )?(?:keep|restore|use|put back|bring back|go back to) (?:my |the )?(?:original )?(?:first|1st|opening) (?:sentence|paragraph)(?: as it was| to the original)?"#)
     private static let leave = WholePhrase(#"(?:leave|save|keep) (?:it|this|that|the post) as (?:a )?draft"#)
     private static let replace = try! NSRegularExpression(pattern: #"^replace (.+?) with (.+)$"#, options: [.caseInsensitive])
     private static let edit = WholePhrase(#"(?:(?:make (?:it|this|that|the post|the draft)(?: sound)?|rewrite (?:it|this|that) to (?:sound|be)) (?:a bit |a little )?(?:more |less )?(?:shorter|concise|casual|formal|friendly|friendlier|professional|natural|conversational|polished|clearer|direct|warmer)(?: and (?:add|include) a question(?: at the end)?)?|(?:add|include) a question(?: at the end)?|fix (?:the |my )?(?:grammar|spelling|punctuation|typos)|shorten (?:this|that|it|the post|the draft))"#)
@@ -38,7 +38,7 @@ public struct Dictation: Equatable, Sendable {
         var words = CommandLanguage.normalize(CommandParser.canonical(raw))
             .trimmingCharacters(in: CharacterSet(charactersIn: " .!?,"))
         if raw.lowercased().hasPrefix("literal ") { return append(String(raw.dropFirst(8))) }
-        for lead in ["type the following words: ", "type exactly: ", "type the words ", "type the following text: ", "type the following: ", "type: "] where raw.lowercased().hasPrefix(lead) {
+        for lead in ["literal: ", "type the following words: ", "type exactly: ", "type the words ", "type the following text: ", "type the following: ", "type: "] where raw.lowercased().hasPrefix(lead) {
             return append(String(raw.dropFirst(lead.count)))
         }
         if raw.lowercased().hasPrefix("type ") { return append(String(raw.dropFirst(5))) }
@@ -70,7 +70,7 @@ public struct Dictation: Equatable, Sendable {
         switch words {
         case "new line", "next line", "line break": return change(to: text + "\n")
         case "paragraph", "new paragraph", "next paragraph", "paragraph break": return change(to: text + "\n\n")
-        case "let's undo that", "undo the last change", "undo the last thing", "scratch that", "undo that", "undo last edit", "undo", "restore the previous version",
+        case "undo the last revision", "let's undo that", "undo the last change", "undo the last thing", "scratch that", "undo that", "undo last edit", "undo", "restore the previous version",
              "go back to the previous version", "previous version":
             guard let prior = undo.popLast() else { return .problem("Nothing to undo in this draft.") }
             text = prior
@@ -90,7 +90,7 @@ public struct Dictation: Equatable, Sendable {
             guard !text.isEmpty else { return .problem("The draft is empty.") }
             active = false
             return .review
-        case "finish dictating", "stop dictating", "switch to command mode", "go back to command mode", "stop dictation", "end dictation", "pause dictation", "command mode", "leave it as a draft", "keep as draft":
+        case "save the draft for later", "keep the draft for later", "finish dictating", "stop dictating", "switch to command mode", "go back to command mode", "stop dictation", "end dictation", "pause dictation", "command mode", "leave it as a draft", "keep as draft":
             active = false
             return .paused
         case "discard my draft", "discard this draft": return .discard
@@ -102,7 +102,7 @@ public struct Dictation: Equatable, Sendable {
         case "": return .unchanged
         default: break
         }
-        let leadIns = ["leave it", "leave this", "keep it", "keep this", "save it", "save this"]
+        let leadIns = ["leave that", "keep that", "save that", "leave it", "leave this", "keep it", "keep this", "save it", "save this"]
         if let leave = leadIns.map({ $0 + " as a draft and " }).first(where: words.hasPrefix) {
             let tail = String(words.dropFirst(leave.count))
             if case .direct(let actions) = IntentRouter.route(tail), actions.count == 1,
