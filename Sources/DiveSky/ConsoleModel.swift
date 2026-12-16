@@ -542,8 +542,8 @@ final class ConsoleModel {
             append("Search", status)
             setStatus(status)
         } dispatch: { action, from in
-            try await execute(action, on: app, inputGuard: inputGuard, activationOrigin: from,
-                              choice: command.choice)
+            try await execute(action, on: app, inputGuard: workflow.inputGuard, activationOrigin: from,
+                              choice: command.choice, searchFocused: workflow.searchFocused)
             markFirstAction(startTime, spokenAt: command.spokenAt)
         }
         if let step = remaining.last.flatMap(FollowUp.init) {
@@ -603,7 +603,8 @@ final class ConsoleModel {
 
     private func execute(_ action: Action, on app: DesktopApp, planGoal: String? = nil,
                          frame: WindowReader.Frame? = nil, title: String? = nil,
-                         inputGuard: InputGuard, activationOrigin: pid_t? = nil, choice: Control? = nil) async throws {
+                         inputGuard: InputGuard, activationOrigin: pid_t? = nil, choice: Control? = nil,
+                         searchFocused: ((InputGuard) -> Void)? = nil) async throws {
         let planned = planGoal != nil
         var textHit: WindowReader.TextHit?
         switch action {
@@ -629,6 +630,10 @@ final class ConsoleModel {
             }
             try Task.checkCancellation()
             switch result {
+            case .focused(let consent):
+                try consent.check()
+                searchFocused?(consent)
+                setStatus("Search field focused.")
             case .editor(let id):
                 draft = Dictation(editor: id)
                 draftTarget = app

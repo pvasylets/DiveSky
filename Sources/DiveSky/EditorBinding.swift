@@ -41,6 +41,7 @@ extension Desktop {
                 }
                 if !TextFocus.isSearch(role: role, subrole: read(field, kAXSubroleAttribute), label: name),
                    !EditorPolicy.isLocation(name), !EditorPolicy.isLocation(placeholder) {
+                    if composer { try requirePageField(field, target: target) }
                     let id = UUID()
                     guard let value: String = read(field, kAXValueAttribute) else {
                         throw DesktopError.unsupported("The editor could not confirm its contents. No text was inserted.")

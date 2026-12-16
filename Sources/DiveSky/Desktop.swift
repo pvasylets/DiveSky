@@ -124,8 +124,12 @@ actor Desktop {
 
     typealias Window = WindowIdentity<AXUIElement>
     private var scrollDocument: (element: AXUIElement, url: URL)?
+    var committedPage: (element: AXUIElement, url: URL)?
     var pinned: Window? {
-        didSet { scrollDocument = nil }
+        didSet {
+            scrollDocument = nil
+            committedPage = nil
+        }
     }
 
     /// Keep a follow-up scroll on the same live document even when the
@@ -376,6 +380,7 @@ actor Desktop {
                       try insertionCaret(field, value: value) == reviewedEditor.caret else { throw DesktopError.stale }
             }
             if let searchField, !CFEqual(searchField, field) { throw DesktopError.stale }
+            if committedPage != nil { try requirePageField(field, target: target) }
             var settable = DarwinBoolean(false)
             let attribute = kAXSelectedTextAttribute as CFString
             try inputGuard.check()
@@ -487,7 +492,7 @@ actor Desktop {
 
     /// Require a focus transition. Never read field contents. A generic editable role alone cannot
     /// establish that the intended search field received focus.
-    func requireSearchFocus(_ target: DesktopApp, inputGuard: InputGuard) async throws {
+    func requireSearchFocus(_ target: DesktopApp, inputGuard: InputGuard, site: Bool = false) async throws {
         let app = AXUIElementCreateApplication(target.id)
         // Some web-backed apps expose the focused field only while
         // assistive technology is actively requesting their accessibility tree.
@@ -510,6 +515,7 @@ actor Desktop {
                    (labels.isEmpty ? [""] : labels).contains(where: {
                        TextFocus.isSearch(role: role, subrole: subrole, label: $0)
                    }) {
+                    if site { try requirePageField(field, target: target) }
                     requestedField = FieldRequest(pid: target.id)
                     requestedField?.verified = field
                     searchField = field

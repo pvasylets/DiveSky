@@ -6,6 +6,7 @@ import DiveSkyCore
 @MainActor
 struct SurfaceWorkflow {
     enum Result {
+        case focused(InputGuard)
         case mediaRequired
         case editor(UUID)
         case dispatched
@@ -36,6 +37,7 @@ struct SurfaceWorkflow {
         } else if intent != .dictate {
             let outcome = try await desktop.activateSurface(intent, on: app, input: input, review: review)
             editorGuard = outcome.guardAfterReview
+            if intent == .search { return .focused(editorGuard) }
             if outcome.needsMedia { return .mediaRequired }
         }
         guard intent == .compose || intent == .dictate else { return .dispatched }

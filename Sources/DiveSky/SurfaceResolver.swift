@@ -15,15 +15,36 @@ extension Desktop {
         var hit: AXUIElement?
         guard AXUIElementCopyElementAtPosition(app, Float(bounds.midX), Float(bounds.midY), &hit) == .success
         else { return nil }
-        for _ in 0..<48 {
-            guard let item = hit else { break }
-            let role: String? = read(item, kAXRoleAttribute)
-            if role == "AXWebArea", sameWindow(readElement(item, kAXWindowAttribute), window) {
-                return item
+        return pageAncestor(of: hit, in: window, outermost: true)
+    }
+
+    /// The center point may hit an embedded frame. Follow the entire path
+    /// to the trusted window before treating any web area as the page.
+    func pageAncestor(of element: AXUIElement?, in window: AXUIElement, outermost: Bool) -> AXUIElement? {
+        var node = element
+        var root: AXUIElement?
+        for _ in 0..<64 {
+            guard let item = node else { return nil }
+            if CFEqual(item, window) { return root }
+            guard let role: String = read(item, kAXRoleAttribute) else { return nil }
+            if role == "AXWebArea" {
+                guard outermost || root == nil else { return nil }
+                root = item
             }
-            hit = readElement(item, kAXParentAttribute)
+            node = readElement(item, kAXParentAttribute)
         }
         return nil
+    }
+
+    func requirePageField(_ field: AXUIElement, target: DesktopApp) throws {
+        guard AppLauncher.browsers.contains(target.bundle) else { return }
+        guard let window = pinned?.element, let page = pageAncestor(of: field, in: window, outermost: false),
+              let url: URL = read(page, kAXURLAttribute), url.scheme == "https",
+              let root = documentRoot(in: window, app: AXUIElementCreateApplication(target.id)),
+              CFEqual(page, root) else { throw DesktopError.stale }
+        if let committedPage {
+            guard committedPage.element == page, committedPage.url == url else { throw DesktopError.stale }
+        }
     }
 
     func waitForDestination(_ destination: URL, in app: DesktopApp, input: InputGuard) async throws {
@@ -35,7 +56,15 @@ extension Desktop {
             do {
                 try await pin(app)
                 if let address = try browserLocation(app, input: input),
-                   SiteNavigation.arrived(at: address, for: destination) { return }
+                   SiteNavigation.arrived(at: address, for: destination),
+                   let window = pinned?.element,
+                   let root = documentRoot(in: window, app: AXUIElementCreateApplication(app.id)),
+                   let url: URL = read(root, kAXURLAttribute),
+                   SiteNavigation.arrived(at: url, for: destination) {
+                    try validateWindow(app)
+                    committedPage = (root, url)
+                    return
+                }
             } catch DesktopError.stale {
                 // A navigation can change title and document in two AX updates.
                 // Retry observation only, never issue a second navigation.
@@ -173,7 +202,7 @@ extension Desktop {
                 }
                 throw DesktopError.missing("Search")
             }
-            try await requireSearchFocus(target, inputGuard: consent)
+            try await requireSearchFocus(target, inputGuard: consent, site: true)
             return (false, consent)
         }
         guard !matches.isEmpty else {
@@ -192,7 +221,9 @@ extension Desktop {
         try input.check()
         try requireForeground(target)
         if intent == .search {
+            try requirePageField(selected.element, target: target)
             try await focus(selected, app: AXUIElementCreateApplication(target.id), target: target, inputGuard: input)
+            try requirePageField(selected.element, target: target)
             searchField = selected.element
             return (false, input)
         }
