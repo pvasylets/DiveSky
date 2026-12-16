@@ -62,7 +62,7 @@ struct LanguageCatalog: Sendable {
     }
 
     static let current = try? LanguageCatalog()
-    let rules: [EnglishPatterns.Rule]
+    let patterns: [Substring: [EnglishPatterns.Rule]]
     let shortcuts, common, surfacePhrases: [String: Action]
     let labels: [SurfaceIntent: [String]]
     let destinations: [String: SurfaceIntent]
@@ -79,7 +79,7 @@ struct LanguageCatalog: Sendable {
             catch { throw Invalid("\(file.rawValue).json: \(error)") }
         }
         let grammar: Grammar = try decode(.patterns)
-        rules = try Self.compile(grammar)
+        patterns = EnglishPatterns.index(try Self.compile(grammar))
         let commands: Commands = try decode(.phrases)
         shortcuts = try Self.index(commands.shortcuts, resolve: Self.action)
         common = try Self.index(commands.common, resolve: Self.action)
@@ -95,6 +95,9 @@ struct LanguageCatalog: Sendable {
                 throw Invalid("Unknown navigation concept: \(id)")
             }
             return feature
+        }
+        guard !features.keys.contains(where: { $0.contains(" ") }) else {
+            throw Invalid("Navigation features must be single words")
         }
         replies = try Self.index(navigation.replies) { id in
             switch id {
@@ -124,17 +127,15 @@ struct LanguageCatalog: Sendable {
         guard controls.count == SurfaceIntent.allCases.count else { throw Invalid("Missing surface") }
         labels = controls
         surfacePhrases = try Self.index(phrases, resolve: Self.action)
-        var seen = Set<String>()
-        for key in [Array(shortcuts.keys), Array(common.keys), Array(surfacePhrases.keys), Array(scoped.keys), Array(replies.keys)].joined() {
-            guard seen.insert(key).inserted else { throw Invalid("Conflicting command: \(key)") }
-        }
         destinations = try Self.index(nouns) { id in
             guard case .surface(let intent) = try Self.action(id) else { throw Invalid(id) }
             return intent
         }
 
         speech = try decode(.speech)
-        guard speech.hints["en"]?.isEmpty == false else { throw Invalid("Missing English hints") }
+        for locale in ["en", "ru", "pl"] where speech.hints[locale]?.isEmpty != false {
+            throw Invalid("Missing speech hints: \(locale)")
+        }
         for (locale, words) in speech.hints {
             let hints = words + speech.shared
             guard hints.count <= 95, hints.allSatisfy({ !$0.isEmpty }) else { throw Invalid("Invalid hints: \(locale)") }
@@ -150,6 +151,24 @@ struct LanguageCatalog: Sendable {
             return edit
         }
         guard Set(edits.values) == Set(Edit.allCases) else { throw Invalid("Missing dictation operation") }
+        try validateAliases()
+    }
+
+    private func validateAliases() throws {
+        var seen = Set<String>()
+        func checkAlias(_ phrase: String, action: Action?) throws {
+            guard seen.insert(phrase).inserted else { throw Invalid("Conflicting command: \(phrase)") }
+            let words = phrase.split(separator: " ")
+            guard let first = words.first, let candidates = patterns[first] else { return }
+            for rule in candidates where rule.action != action && rule.matches(words[...]) {
+                throw Invalid("Pattern conflicts with command: \(phrase)")
+            }
+        }
+        for table in [shortcuts, common, surfacePhrases] {
+            for (phrase, action) in table { try checkAlias(phrase, action: action) }
+        }
+        for phrase in scoped.keys { try checkAlias(phrase, action: nil) }
+        for phrase in replies.keys { try checkAlias(phrase, action: nil) }
     }
 
     private static func clean(_ text: String, normalize: Bool = true) throws -> String {

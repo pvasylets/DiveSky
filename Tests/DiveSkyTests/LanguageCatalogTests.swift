@@ -17,6 +17,8 @@ private func replacing(_ target: LanguageCatalog.File, with json: String) throws
     #expect(catalog.repairs["spot if i"] == "Spotify")
     #expect(catalog.edits["undo that"] == .undo)
     #expect(catalog.replies["same again"]?.resolve(.tab(next: true)) == .navigate(.nextTab))
+    #expect(IntentRouter.route("Open the search bar") == .direct([.surface(.search)]))
+    #expect(IntentRouter.route("Open the find bar") == .direct([.navigate(.find)]))
     #expect(IntentRouter.route("вперёд") == IntentRouter.route("вперед"))
     #expect(IntentRouter.route("Otwórz nową kartę") == .direct([.shortcut(.newTab)]))
 }
@@ -26,7 +28,7 @@ private func replacing(_ target: LanguageCatalog.File, with json: String) throws
         {"groups":{"verb":"display|bring up"},
          "rules":[{"action":"inspect","slots":["$verb","|the","available widgets"]}]}
         """#)
-    let rule = try #require(catalog.rules.first)
+    let rule = try #require(catalog.patterns["bring"]?.first)
     #expect(rule.action == .inspect)
     #expect(rule.matches("bring up the available widgets".split(separator: " ")[...]))
     #expect(rule.matches("display available widgets".split(separator: " ")[...]))
@@ -47,6 +49,15 @@ private func replacing(_ target: LanguageCatalog.File, with json: String) throws
         try replacing(.phrases, with: #"""
             {"common":{"inspect":["вперёд"],"readWindow":["вперед"]},"shortcuts":{},"surfacePhrases":{},"scoped":{}}
             """#)
+    }
+    #expect(throws: LanguageCatalog.Invalid.self) {
+        try replacing(.patterns, with: #"{"groups":{},"rules":[{"action":"inspect","slots":["copy"]}]}"#)
+    }
+    #expect(throws: LanguageCatalog.Invalid.self) {
+        try replacing(.navigation, with: #"{"features":{"scroll":["move down"]},"replies":{}}"#)
+    }
+    #expect(throws: LanguageCatalog.Invalid.self) {
+        try replacing(.speech, with: #"{"shared":[],"hints":{"en":["stop"]},"repairs":{}}"#)
     }
     for file in LanguageCatalog.File.allCases {
         #expect(throws: LanguageCatalog.Invalid.self) { try replacing(file, with: "{") }

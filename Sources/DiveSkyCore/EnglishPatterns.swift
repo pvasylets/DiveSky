@@ -22,17 +22,17 @@ enum EnglishPatterns {
         }
     }
 
-    private static let index: [Substring: [Rule]] = {
+    static func index(_ rules: [Rule]) -> [Substring: [Rule]] {
         var index: [Substring: [Rule]] = [:]
-        for rule in LanguageCatalog.current?.rules ?? [] {
+        for rule in rules {
             for first in Set(rule.slots[0].compactMap(\.first)) { index[first, default: []].append(rule) }
         }
         return index
-    }()
+    }
 
     static func match(_ phrase: String) -> Action? {
         let words = phrase.split(separator: " ")
-        guard let first = words.first, let candidates = index[first], words.count <= 20 else { return nil }
+        guard let first = words.first, let candidates = LanguageCatalog.current?.patterns[first], words.count <= 20 else { return nil }
         var result: Action?
         for rule in candidates where rule.matches(words[...]) {
             if let result, result != rule.action { return nil }

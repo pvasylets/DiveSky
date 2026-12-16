@@ -119,7 +119,15 @@
     },
     {
       "action": "navigate.find",
-      "slots": ["open|activate|focus|show|bring up", "$article", "find bar|find dialog|page search|find in page|search bar"]
+      "slots": ["open|activate|focus|show|bring up", "$article", "find bar|find dialog|page search|find in page"]
+    },
+    {
+      "action": "navigate.find",
+      "slots": ["activate|focus|show|bring up", "$article", "search bar"]
+    },
+    {
+      "action": "navigate.find",
+      "slots": ["open", "|a|this|my|the current", "search bar"]
     },
     {
       "action": "navigate.find",
