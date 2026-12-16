@@ -112,7 +112,7 @@ extension Desktop {
 
     /// Larger than the menu inspector because web controls often live under
     /// several nested groups. Keep matching and AX object identity together.
-    /// Review every press without a verified non-submitting destination.
+    /// Review each press independently, including links with known destinations.
     /// Consent applies only to this control, URL and window.
     func activateSurface(_ intent: SurfaceIntent, on target: DesktopApp, input: InputGuard,
                          mayRevealSearch: Bool = true,

@@ -732,8 +732,16 @@ final class ConsoleModel {
         try await AppLauncher.activate(app, from: origin)
         try guardAtDispatch.check()
         try await desktop.validateWindow(app)
-        if case .pressText = action {
+        if case .pressText(let label) = action {
             guard let textHit else { throw DesktopError.stale }
+            // The center pixels alone cannot distinguish a changed label or
+            // a second match that appeared elsewhere during review.
+            let fresh = try await WindowReader.locate(text: label, app: app, title: textHit.title)
+            try guardAtDispatch.check()
+            try await desktop.validateWindow(app)
+            guard fresh.frame.windowID == textHit.frame.windowID,
+                  fresh.frame.bounds == textHit.frame.bounds,
+                  fresh.x == textHit.x, fresh.y == textHit.y else { throw DesktopError.stale }
             try await WindowReader.click(x: textHit.x, y: textHit.y, from: textHit.frame, app: app,
                                          title: textHit.title, inputGuard: guardAtDispatch)
         } else if case .point(let x, let y) = action {
