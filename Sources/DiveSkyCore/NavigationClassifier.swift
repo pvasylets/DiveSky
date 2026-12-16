@@ -188,6 +188,10 @@ enum NavigationClassifier {
             if features.remove(.up) != nil { features.insert(.top) }
             if features.remove(.down) != nil { features.insert(.bottom) }
         }
+        if features.contains(.scroll), phrase.split(separator: " ").contains("screen"),
+           !features.isDisjoint(with: [.up, .down]), features.remove(.screen) != nil {
+            features.insert(.page)
+        }
         if features.contains(.read), features.remove(.page) != nil { features.insert(.screen) }
         if features.contains(.more) && !features.isDisjoint(with: [.scroll, .see, .show]),
            features.isDisjoint(with: [.up, .down, .further, .feed, .page]) { features.insert(.feed) }

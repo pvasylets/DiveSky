@@ -340,3 +340,12 @@ import Testing
     #expect(draft.hear("Literal: command mode, switch tabs.") == .updated)
     #expect(draft.text == "command mode, switch tabs." && draft.active)
 }
+
+@Test func screenCanNameTheViewportForExplicitScrolling() {
+    #expect(IntentRouter.route("Scroll up on the screen") == .direct([.scroll(.up)]))
+    #expect(IntentRouter.route("Scroll this screen down") == .direct([.scroll(.down)]))
+    #expect(IntentRouter.route("Read the screen") == .direct([.readWindow]))
+    for request in ["Scroll the screen up or down", "Don't scroll down on this screen"] {
+        if case .direct = IntentRouter.route(request) { Issue.record("Ambiguous viewport") }
+    }
+}
