@@ -155,7 +155,8 @@ extension Desktop {
                 }
             }
             if role != "AXStaticText" && role != "AXImage" && role != "AXMenuBar" {
-                queue.append(contentsOf: allChildren(item).prefix(max(0, 1200 - queue.count)).map { ($0, host) })
+                let children = try checkedChildren(item, remaining: 1200 - queue.count)
+                queue.append(contentsOf: children.map { ($0, host) })
             }
         }
         try input.check()
@@ -298,38 +299,18 @@ extension Desktop {
             try requireForeground(target)
             try validateWindow(target)
             guard let window = pinned?.element else { throw DesktopError.window }
-            let root = window
-            var queue = [root]
-            var index = 0
-            var links = [Entry]()
-            while index < queue.count && index < 1200 {
-                try input.check()
-                let node = queue[index]
-                index += 1
-                let role: String? = read(node, kAXRoleAttribute)
-                if role == "AXLink", let candidate = entry(for: node, id: index), candidate.control.enabled {
-                    links.append(candidate)
-                }
-                if role != "AXStaticText" && role != "AXImage" {
-                    queue.append(contentsOf: allChildren(node).prefix(max(0, 1200 - queue.count)))
-                }
-            }
-            let post = links.filter { ["post", "post post"].contains($0.control.name.lowercased()) }
-            guard post.count == 1, let link = post.first, link.action == kAXPressAction,
-                  let parent = readElement(link.element, kAXParentAttribute),
-                  links.contains(where: {
-                      ["live video", "live video live video"].contains($0.control.name.lowercased()) &&
-                      sameWindow(readElement($0.element, kAXParentAttribute), parent)
-                  }),
-                  let url: URL = read(link.element, kAXURLAttribute), url.scheme == "https",
-                  url.host == "www.instagram.com", url.path == "/" || url.path.isEmpty, url.query == nil,
-                  entry(for: link.element, id: link.control.id)?.control == link.control
-            else { continue }
+            guard let (link, parent, url) = try mediaLink(in: window, target: target, input: input) else { continue }
             try validateWindow(target)
             try requireForeground(target)
             try input.check()
             let consent = try await review(link.control)
             try consent.check()
+            try validateWindow(target)
+            try requireForeground(target)
+            guard let (only, container, address) = try mediaLink(in: window, target: target, input: consent),
+                  CFEqual(only.element, link.element), CFEqual(container, parent), address == url else {
+                throw DesktopError.stale
+            }
             try validateWindow(target)
             try requireForeground(target)
             let destination: URL? = read(link.element, kAXURLAttribute)
@@ -342,6 +323,54 @@ extension Desktop {
             return consent
         } while .now < until
         throw DesktopError.unsupported("Choose Post in Instagram’s Create menu. No media was selected.")
+    }
+
+    private func mediaLink(in window: AXUIElement, target: DesktopApp, input: InputGuard)
+            throws -> (Entry, AXUIElement, URL)? {
+        guard let root = documentRoot(in: window, app: AXUIElementCreateApplication(target.id)),
+              let address: URL = read(root, kAXURLAttribute),
+              address.scheme == "https", address.host == "www.instagram.com" else { return nil }
+        var queue = [root]
+        var index = 0
+        var links = [Entry]()
+        while index < queue.count && index < 1200 {
+            try input.check()
+            let node = queue[index]
+            index += 1
+            let role: String? = read(node, kAXRoleAttribute)
+            if role == "AXWebArea" && node != root { continue }
+            if role == "AXLink", let candidate = entry(for: node, id: index), candidate.control.enabled {
+                links.append(candidate)
+            }
+            if role != "AXStaticText" && role != "AXImage" {
+                queue.append(contentsOf: try checkedChildren(node, remaining: 1200 - queue.count))
+            }
+        }
+        let post = links.filter { ["post", "post post"].contains($0.control.name.lowercased()) }
+        guard post.count == 1, let link = post.first, link.action == kAXPressAction,
+              let parent = readElement(link.element, kAXParentAttribute),
+              links.contains(where: {
+                  ["live video", "live video live video"].contains($0.control.name.lowercased()) &&
+                  sameWindow(readElement($0.element, kAXParentAttribute), parent)
+              }),
+              let url: URL = read(link.element, kAXURLAttribute), url.scheme == "https",
+              url.host == "www.instagram.com", url.path == "/" || url.path.isEmpty, url.query == nil,
+              entry(for: link.element, id: link.control.id)?.control == link.control
+        else { return nil }
+        return (link, parent, url)
+    }
+
+    /// Ask for one more object than fits so truncation cannot be mistaken
+    /// for a unique match. A leaf need not implement AXChildren.
+    private func checkedChildren(_ item: AXUIElement, remaining: Int) throws -> [AXUIElement] {
+        var items: CFArray?
+        let status = AXUIElementCopyAttributeValues(item, kAXChildrenAttribute as CFString, 0, remaining + 1, &items)
+        if status == .attributeUnsupported || status == .noValue { return [] }
+        guard status == .success, let children = items as? [AXUIElement] else { throw DesktopError.stale }
+        guard children.count <= remaining else {
+            throw DesktopError.unsupported("Too many controls to verify a unique match. Select the intended control manually.")
+        }
+        return children
     }
 
     func allChildren(_ item: AXUIElement) -> [AXUIElement] {
