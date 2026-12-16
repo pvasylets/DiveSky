@@ -70,6 +70,7 @@ enum KeyboardLanguage {
         ("option", "option|alt|альт|опшн")
     ])
     private static let press = WholePhrase(#"(?:press|hit|push|нажми|нажать|зажми|nacisnij|wcisnij)(?: the| на)?(?: key| клавишу| сочетание| klawisz)? (.+?)(?: key)?"#)
+    private static let arrow = WholePhrase(#"(?:tap|hit|press|push) (?:the )?(up|down|left|right) arrow(?: key)?"#)
     private static let prefixed = WholePhrase(#"(?:(?:keyboard )?shortcut|сочетание клавиш|skrot) (.+)"#)
 
     static func looksLikeChord(_ words: String) -> Bool {
@@ -82,6 +83,7 @@ enum KeyboardLanguage {
     static func parse(_ words: String) -> Action? {
         guard words.utf8.count <= 256 else { return nil }
         if let command = operations[words] { return .shortcut(command) }
+        if let direction = arrow.capture(words), let key = keys[direction] { return .key(key) }
         let key = press.capture(words) ?? prefixed.capture(words)
         if let key, let value = keys[key] { return .key(value) }
         var input = key ?? words

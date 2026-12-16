@@ -430,3 +430,14 @@ import Testing
         return
     }
 }
+
+@Test func physicalArrowsStayDistinctFromQuotedControls() {
+    #expect(IntentRouter.route("Tap the right arrow", spoken: true) == .direct([.key(.right)]))
+    #expect(IntentRouter.route(#"Tap "Right arrow""#) == .direct([.press(#""Right arrow""#)]))
+    #expect(IntentRouter.route("Hit the down arrow key") == .direct([.key(.down)]))
+    #expect(IntentRouter.route("Bring Maps up") == .direct([.open("Maps")]))
+    #expect(IntentRouter.route("Find pricing on the current page") == .direct([.navigate(.find), .type("pricing")]))
+    for phrase in ["Click that other button", "Open the same thing as before", "Press this other link"] {
+        guard case .clarify = IntentRouter.route(phrase) else { Issue.record("Guessed a reference"); continue }
+    }
+}
