@@ -75,3 +75,33 @@ A benchmark should verify the changed UI, not just the input event. Compare full
 ## Scope
 
 [OpenAI’s Skydive](https://openai.com/index/meet-skydive/) is the product inspiration. OpenDive is a separate community reference for the 2048 test. DiveSky is an independent implementation. It operates one selected application at a time and asks for review of model-proposed interactions. It does not reproduce Skydive’s continuous multimodal session or guarantee equivalent task coverage.
+
+## Workflow safety and feedback
+
+A browser launch can precede a restricted HTTPS continuation. The app
+checks the returned browser process, the committed outer web area and its
+URL. A typed address alone cannot establish arrival. A follow-up scroll
+can repeat a missing web-area observation three times at 35 ms intervals.
+It stops on a conflicting identity. These retries never reissue input.
+
+Every surface press goes through review, including search disclosures and
+each step of Instagram creation. Focusing a verified field is separate
+from pressing a button. A disclosure can renew the user-input guard only
+through the path that checks the new search focus. OCR repeats exact,
+unique text matching at the approved position and rechecks window geometry
+and the local image region before dispatch.
+
+A draft holds a field reference, window identity, value fingerprint and,
+for nonempty fields, a UTF-16 caret offset. Browser drafts also retain the
+outer page reference and URL. Missing caret information or a selection in
+nonempty text blocks insertion. Verification compares the resulting field
+with the entire expected value. Apps that normalize whitespace or change
+their title during typing can interrupt verification. Check the editor
+before retrying a partial insertion. Accessibility checks and event delivery
+are separate operations, so there is still a race with external changes.
+
+The console and nonactivating panel list concurrent requests independently.
+Each row identifies the provider, local or cloud execution and whether the
+request includes UI labels, an image, both or text alone. The connection
+test can be stopped even when there is no active command. Panel ordering,
+offscreen layout and the first visible frame are separate measurements.

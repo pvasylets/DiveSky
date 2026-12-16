@@ -68,3 +68,33 @@ swift run -c release divesky-bench --language
 English has the widest coverage. Russian and Polish cover a subset. Word order matters in ordered rules. The navigation classifier can miss unfamiliar words or confuse phrases with the same concepts. Ask for one task at a time if the intent is unclear. There is no general local reasoning about arbitrary content.
 
 A direct sequence is limited to 12 actions. Explicit pixels are limited to 1–3,000 per event and 6,000 per command. A small scroll uses 18% of the window height, clamped to 40–240 pixels. A half scroll uses 50%, clamped to 40–1,500. Applications decide how far wheel events actually move. Browser shortcuts can vary by keyboard layout. An app may hide the relevant controls or a field's location. Review the resolved target, particularly on dynamic pages.
+
+## English workflow checks
+
+The examples below describe local routing. An application can decline a
+request or expose too little information for DiveSky to continue.
+
+| Request | Expected boundary |
+| --- | --- |
+| Open Safari then go to X and scroll down | Launch the browser, request the site and verify its web document before scrolling |
+| Keep scrolling just a little farther | Reuse the recent scroll direction or ask for one |
+| No, make that a hundred pixels | Change the distance without reversing direction |
+| Search Reddit for quiet keyboards | Verify the destination and focus a site field before typing, without Return |
+| Find Lake Tahoe in Maps | Open Maps and require an identified search field |
+| Search Spotify for Quiet Jazz | Open Spotify and check the focus transition after its search shortcut |
+| Type exactly: X and Y in the search bar | Keep the entire suffix literal in the current field |
+| Literal: command mode, switch tabs | In dictation, append the words after the marker |
+| Restore the opening sentence | Replace only the opening of a revised draft with its original text |
+| Leave the post as a draft and switch to the next tab | Pause, retain the in-memory draft, request a tab change |
+
+Use a separate “Command mode” turn before a new action. During dictation
+only a single reversible navigation or stop can follow this marker inline.
+A normal sentence starting with these words stays in the draft when the
+remainder does not resolve to one of these operations. For an exact quote
+start the turn with “Literal” or “Type”. A stand-alone stop can always
+interrupt the session.
+
+For Linux text diagnostics use Swift 6.2 and `swift run -c release
+divesky-bench --language`. Corelibs Foundation lacks Apple's sentence
+enumeration. The Linux diagnostic uses a limited punctuation rule and
+cannot certify Apple sentence boundaries.
