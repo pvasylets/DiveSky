@@ -3,9 +3,7 @@ import DiveSkyCore
 
 @MainActor
 enum AppLauncher {
-    nonisolated static let browsers: Set<String> = ["com.apple.Safari", "com.google.Chrome", "org.mozilla.firefox",
-                                     "com.operasoftware.OperaAir", "com.microsoft.edgemac", "com.brave.Browser",
-                                     "company.thebrowser.Browser", "com.operasoftware.Opera"]
+    nonisolated static let browsers = SiteNavigation.browsers
 
     /// The console can become frontmost just after Return is received.
     /// Only the first dispatch (or a fresh approval) may transfer focus.
@@ -59,9 +57,13 @@ enum AppLauncher {
         let normalized = name.lowercased()
         let apps = NSWorkspace.shared.runningApplications.compactMap(DesktopApp.init)
         let matching = apps.filter { $0.name.lowercased() == normalized }
+        let defaultBrowser = ["web browser", "browser", "default browser", "default web browser"].contains(normalized)
+        let browser = defaultBrowser ? URL(string: "https://example.com").flatMap {
+            NSWorkspace.shared.urlForApplication(toOpen: $0)
+        } : nil
         let bundle = supported[normalized] ?? (matching.count == 1 ? matching.first?.bundle : nil)
         let installed = bundle.flatMap { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) }
-        guard let url = installed ?? installedApp(named: normalized) else {
+        guard let url = browser ?? installed ?? installedApp(named: normalized) else {
             throw DesktopError.unsupported("Could not identify “\(name)”. Launch it in Finder or choose a running app.")
         }
         try Task.checkCancellation()

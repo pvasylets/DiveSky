@@ -60,14 +60,18 @@ final class PlannerSettings {
     let planner = LocalPlanner()
     var modelAvailable: Bool { planner.available }
 
+    @ObservationIgnored private var check: Task<Void, Never>?
+    func cancelCheck() { check?.cancel() }
+
     func checkConnection() {
+        guard !checking else { return }
         let backend = plannerBackend
         let model = providerModel
         let key = providerKey
         checking = true
         connectionStatus = "Checking with a synthetic example…"
-        Task {
-            defer { checking = false }
+        check = Task {
+            defer { checking = false; check = nil }
             do {
                 let step = try await planner.next(goal: "Click the Blue button.", app: "Color chooser",
                     controls: [Control(id: 1, role: "AXButton", name: "Green"), Control(id: 2, role: "AXButton", name: "Blue")],
@@ -75,7 +79,8 @@ final class PlannerSettings {
                 guard backend == plannerBackend, model == providerModel else { return }
                 if case .action(.press("#2")) = step { connectionStatus = "Connected · test passed" }
                 else { connectionStatus = "Connected. The model missed the test target." }
-            } catch { connectionStatus = error.localizedDescription }
+            } catch is CancellationError { connectionStatus = "Test cancelled." }
+            catch { connectionStatus = error.localizedDescription }
         }
     }
 }

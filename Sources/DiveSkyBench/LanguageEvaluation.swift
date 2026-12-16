@@ -130,6 +130,42 @@ struct LanguageEvaluation {
                 }
             }
         }
+        // Cross action boundaries, including phrases with payloads that
+        // look like commands. A partial match is a failure for the whole turn.
+        let leads = [
+            ("scroll down", "Scroll down"), ("scroll up", "Scroll up"),
+            ("go to the top", "Go to top"), ("go to the bottom", "Go to bottom"),
+            ("move down", "Press down"), ("show controls", "Show controls"),
+            ("go up twice", "Press up | Press up"), ("move right", "Press right"),
+            ("zoom in", "Zoom in"), ("zoom out", "Zoom out")
+        ]
+        let endings = [
+            ("start a post", "Start a post"), ("switch to the next tab", "Next tab"),
+            ("show my profile", "Show profile"), ("show my bookmarks", "Show saved items"),
+            ("open the issues tab", "Show issues"), ("go to the previous tab", "Previous tab"),
+            ("show the readme", "Show README"), ("open the explore page", "Explore"),
+            ("open site search", "Focus site search"), ("start dictation", "Start dictation")
+        ]
+        for (start, label) in leads {
+            let first = label.components(separatedBy: " | ")
+            for prefix in corpus.slots["leadIn"]! {
+                for join in corpus.slots["join"]! {
+                    for (end, action) in endings {
+                        check("compound actions", prefix + start + join + end, first + [action])
+                    }
+                    for value in corpus.slots["payload"]! {
+                        for verb in ["type ", "insert text ", "dictate ", "type the following text ", "input text "] {
+                            check("literal boundaries", prefix + start + join + verb + value, first + ["type " + value])
+                        }
+                    }
+                    for blocked in corpus.slots["blocked"]! {
+                        for veto in ["do not ", "never ", "don't "] {
+                            check("negated suffix", prefix + start + join + veto + blocked, ["clarify"])
+                        }
+                    }
+                }
+            }
+        }
         for name in scores.keys.sorted() {
             let score = scores[name]!
             print("\(name)  \(score.passed)/\(score.total)")
@@ -142,7 +178,7 @@ struct LanguageEvaluation {
             let value = Timing.percentile(fraction, times) ?? 0
             print(String(format: "Router p%.0f  %.3f ms", fraction * 100, value))
         }
-        return scores.values.allSatisfy { $0.total == $0.passed } && times.count >= 30_000 &&
+        return scores.values.allSatisfy { $0.total == $0.passed } && times.count >= 100_000 &&
             scores["composition"]?.total == 1152 && (scores["rejection"]?.total ?? 0) >= 1000
     }
 }

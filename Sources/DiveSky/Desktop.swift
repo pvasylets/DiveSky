@@ -90,7 +90,7 @@ struct FieldRequest<Element: Equatable> {
 }
 
 actor Desktop {
-    private struct Entry {
+    struct Entry {
         let control: Control
         let element: AXUIElement
         let action: String?
@@ -103,21 +103,54 @@ actor Desktop {
         let entries: [Entry]
     }
 
+    struct Editor {
+        let id: UUID
+        let window: Window
+        let field: AXUIElement
+        let fingerprint: Int
+    }
+    var editor: Editor?
+
     private var observation: Observation?
     private let system = AXUIElementCreateSystemWide()
-    private let controlRoles: Set<String> = [
+    let controlRoles: Set<String> = [
         "AXButton", "AXPopUpButton", "AXMenuButton", "AXMenuItem", "AXMenuBarItem",
         "AXCheckBox", "AXRadioButton", "AXLink", "AXTab", "AXDisclosureTriangle",
         "AXTextField", "AXTextArea", "AXComboBox", "AXSearchField", "AXIncrementor",
     ]
 
-    private typealias Window = WindowIdentity<AXUIElement>
-    private var pinned: Window?
-    private var searchField: AXUIElement?
-    private var focusBeforeSearch: AXUIElement?
-    private var requestedField: FieldRequest<AXUIElement>?
+    typealias Window = WindowIdentity<AXUIElement>
+    private var scrollDocument: (element: AXUIElement, url: URL)?
+    var pinned: Window? {
+        didSet { scrollDocument = nil }
+    }
 
-    private func identity(_ target: DesktopApp) -> Window? {
+    /// Keep a follow-up scroll on the same live document even when the
+    /// unread count changes in the title. All other actions stay strict.
+    func rememberScrollDocument(_ target: DesktopApp) {
+        guard AppLauncher.browsers.contains(target.bundle), let anchor = pinned,
+              let root = documentRoot(in: anchor.element, app: AXUIElementCreateApplication(target.id)),
+              let url: URL = read(root, kAXURLAttribute), url.scheme == "https" else { return }
+        scrollDocument = (root, url)
+    }
+
+    func validateScrollDocument(_ target: DesktopApp) throws {
+        try checkPermission(target)
+        guard let pinned, let current = identity(target) else { throw DesktopError.stale }
+        if current == pinned, scrollDocument == nil { return }
+        guard let scrollDocument, current.pid == pinned.pid, current.element == pinned.element,
+              current.document == pinned.document,
+              let root = documentRoot(in: current.element, app: AXUIElementCreateApplication(target.id)),
+              root == scrollDocument.element, let url: URL = read(root, kAXURLAttribute),
+              url == scrollDocument.url else { throw DesktopError.stale }
+        self.pinned = current
+    }
+
+    var searchField: AXUIElement?
+    private var focusBeforeSearch: AXUIElement?
+    var requestedField: FieldRequest<AXUIElement>?
+
+    func identity(_ target: DesktopApp) -> Window? {
         let app = AXUIElementCreateApplication(target.id)
         guard let window = readElement(app, kAXFocusedWindowAttribute)
             ?? readElement(app, kAXMainWindowAttribute) else { return nil }
@@ -130,7 +163,7 @@ actor Desktop {
         try checkPermission(target)
         searchField = nil
         focusBeforeSearch = nil
-        let deadline = ContinuousClock.now + .seconds(1)
+        let deadline = ContinuousClock.now + .seconds(target.bundle == "com.apple.TextEdit" ? 4 : 1)
         repeat {
             try Task.checkCancellation()
             if let current = identity(target), !expectingNewDocument || current != pinned {
@@ -140,6 +173,28 @@ actor Desktop {
             try await Task.sleep(for: .milliseconds(40))
         } while ContinuousClock.now < deadline
         throw DesktopError.window
+    }
+
+    func hasCurrentAnchor(_ target: DesktopApp) -> Bool {
+        guard let pinned else { return false }
+        return identity(target) == pinned
+    }
+
+    func pinSwitchedTab(_ target: DesktopApp, input: InputGuard) async throws {
+        guard AppLauncher.browsers.contains(target.bundle), let old = pinned else { throw DesktopError.stale }
+        let end = ContinuousClock.now + .milliseconds(750)
+        repeat {
+            try input.check()
+            try requireForeground(target)
+            guard let current = identity(target), current.element == old.element else { throw DesktopError.stale }
+            if current != old {
+                pinned = current
+                searchField = nil
+                return
+            }
+            try await Task.sleep(for: .milliseconds(30))
+        } while .now < end
+        throw DesktopError.unsupported("Could not verify the tab switch. Check the tab before continuing.")
     }
 
     func validateWindow(_ target: DesktopApp) throws {
@@ -304,7 +359,10 @@ actor Desktop {
             let attribute = kAXSelectedTextAttribute as CFString
             try inputGuard.check()
             try requireForeground(target)
-            if AXUIElementIsAttributeSettable(field, attribute, &settable) == .success, settable.boolValue {
+            // Chromium can acknowledge AXSelectedText without firing a
+            // contenteditable input event. Use Unicode events in browsers.
+            if !AppLauncher.browsers.contains(target.bundle),
+               AXUIElementIsAttributeSettable(field, attribute, &settable) == .success, settable.boolValue {
                 try inputGuard.check()
                 try requireForeground(target)
                 guard sameWindow(field, readElement(app, kAXFocusedUIElementAttribute)) else { throw DesktopError.focus }
@@ -317,6 +375,9 @@ actor Desktop {
                 }
                 // Unicode events have a limited payload. Break on complete
                 // characters so surrogate pairs are never split between events.
+                guard !text.unicodeScalars.contains(where: {
+                    CharacterSet.controlCharacters.contains($0) && $0 != "\n"
+                }) else { throw DesktopError.unsupported("This editor cannot accept control characters.") }
                 for character in text {
                     try inputGuard.check()
                     try requireForeground(target)
@@ -331,8 +392,10 @@ actor Desktop {
                     unicode.withUnsafeBufferPointer {
                         event.keyboardSetUnicodeString(stringLength: $0.count, unicodeString: $0.baseAddress)
                     }
+                    try inputGuard.check()
                     event.postToPid(target.id)
                     up.postToPid(target.id)
+                    if AppLauncher.browsers.contains(target.bundle) { try await Task.sleep(for: .milliseconds(5)) }
                 }
             }
         case .shortcut(let shortcut):
@@ -358,12 +421,12 @@ actor Desktop {
         case .scroll(let direction):
             try inputGuard.check()
             try sendKey(direction == .up ? 116 : 121, flags: [], pid: target.id)
-        case .scrollBy: throw DesktopError.window
+        case .surface, .scrollBy: throw DesktopError.window
         case .open, .visit, .pressText, .point, .gesture, .inspect, .readWindow: break
         }
     }
 
-    private func verifyInsertionTarget(_ field: AXUIElement?, target: DesktopApp) throws {
+    func verifyInsertionTarget(_ field: AXUIElement?, target: DesktopApp) throws {
         guard let request = requestedField, request.protects(target.id) else { return }
         guard request.matches(field) else {
             throw DesktopError.unsupported("The requested field is not focused. Select the field again before typing.")
@@ -373,7 +436,7 @@ actor Desktop {
 
     /// A field can expose AXShowMenu or AXPress without transferring focus.
     /// Always request focus explicitly and verify the actual input receiver.
-    private func focus(_ entry: Entry, app: AXUIElement, target: DesktopApp, inputGuard: InputGuard) async throws {
+    func focus(_ entry: Entry, app: AXUIElement, target: DesktopApp, inputGuard: InputGuard) async throws {
         requestedField = FieldRequest(pid: target.id)
         if !sameWindow(entry.element, readElement(app, kAXFocusedUIElementAttribute)) {
             try inputGuard.check()
@@ -418,7 +481,8 @@ actor Desktop {
                 let labels: [String] = attributes.compactMap { read(field, $0) }
                 if TextFocus.isSearch(role: role, subrole: read(field, kAXSubroleAttribute),
                                       label: labels.joined(separator: " ")) {
-                    requestedField = nil
+                    requestedField = FieldRequest(pid: target.id)
+                    requestedField?.verified = field
                     searchField = field
                     return
                 }
@@ -428,7 +492,7 @@ actor Desktop {
         throw DesktopError.unsupported("Search shortcut sent. Focus could not be verified. No further input was sent.")
     }
 
-    private func checkPermission(_ target: DesktopApp) throws {
+    func checkPermission(_ target: DesktopApp) throws {
         guard AXIsProcessTrusted() else { throw DesktopError.permission }
         guard let app = NSRunningApplication(processIdentifier: target.id),
               !app.isTerminated, app.bundleIdentifier == target.bundle else {
@@ -437,13 +501,13 @@ actor Desktop {
         AXUIElementSetMessagingTimeout(system, 0.18)
     }
 
-    private func requireForeground(_ target: DesktopApp) throws {
+    func requireForeground(_ target: DesktopApp) throws {
         guard NSWorkspace.shared.frontmostApplication?.processIdentifier == target.id else {
             throw DesktopError.foreground
         }
     }
 
-    private func sameWindow(_ first: AXUIElement?, _ second: AXUIElement?) -> Bool {
+    func sameWindow(_ first: AXUIElement?, _ second: AXUIElement?) -> Bool {
         switch (first, second) {
         case (nil, nil): true
         case (let first?, let second?): CFEqual(first, second)
@@ -451,9 +515,9 @@ actor Desktop {
         }
     }
 
-    private func entry(for element: AXUIElement, id: Int) -> Entry? {
+    func entry(for element: AXUIElement, id: Int) -> Entry? {
         let attributes = [kAXRoleAttribute, kAXSubroleAttribute, kAXTitleAttribute,
-                          kAXDescriptionAttribute, kAXHelpAttribute, kAXEnabledAttribute]
+                          kAXDescriptionAttribute, kAXHelpAttribute, kAXEnabledAttribute, kAXPlaceholderValueAttribute]
         var raw: CFArray?
         guard AXUIElementCopyMultipleAttributeValues(element, attributes as CFArray, [],
                                                      &raw) == .success,
@@ -465,7 +529,7 @@ actor Desktop {
         let names = supported as? [String] ?? []
         let press = [kAXPressAction, kAXPickAction, kAXShowMenuAction].first { names.contains($0) }
         guard press != nil || TextFocus.roles.contains(role) else { return nil }
-        let name = values[2...4].compactMap { $0 as? String }.first(where: { !$0.isEmpty })
+        let name = [values[2], values[3], values[6], values[4]].compactMap { $0 as? String }.first(where: { !$0.isEmpty })
             ?? (TextFocus.roles.contains(role) ? "Text field" : "")
         guard !name.isEmpty else { return nil }
         return Entry(control: Control(id: id, role: role, name: String(name.prefix(160)),
@@ -482,20 +546,20 @@ actor Desktop {
         return values as? [AXUIElement] ?? []
     }
 
-    private func read<Value>(_ element: AXUIElement, _ attribute: String) -> Value? {
+    func read<Value>(_ element: AXUIElement, _ attribute: String) -> Value? {
         var result: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, attribute as CFString, &result) == .success else { return nil }
         return result as? Value
     }
 
-    private func readElement(_ element: AXUIElement, _ attribute: String) -> AXUIElement? {
+    func readElement(_ element: AXUIElement, _ attribute: String) -> AXUIElement? {
         var result: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, attribute as CFString, &result) == .success,
               let result, CFGetTypeID(result) == AXUIElementGetTypeID() else { return nil }
         return (result as! AXUIElement)
     }
 
-    private func validate(_ result: AXError) throws {
+    func validate(_ result: AXError) throws {
         guard result == .success else { throw DesktopError.system(result.rawValue) }
     }
 

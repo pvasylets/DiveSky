@@ -44,13 +44,15 @@ struct ConsoleWindow: View {
                         }.padding(14).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
                     }
                     if let pending = model.pending { review(pending) }
+                    else if let draft = model.draft { draftPanel(draft) }
                     if !model.transcript.isEmpty {
                         Label(model.transcript, systemImage: "waveform")
                             .font(.subheadline)
                             .lineLimit(3)
                             .textSelection(.enabled)
                     }
-                    if !model.status.isEmpty { status }
+                    if let request = model.thinking { ThinkingIndicator(request: request) }
+                    else if !model.status.isEmpty { status }
                     results
                 }
                 .padding(22)
@@ -306,11 +308,38 @@ struct ConsoleWindow: View {
         .padding(.vertical, 7)
     }
 
+    private func draftPanel(_ draft: Dictation) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Label(draft.active ? "Dictation" : "Paused draft", systemImage: "square.and.pencil").font(.headline)
+                Spacer()
+                Text("In DiveSky only").font(.caption).foregroundStyle(.secondary)
+            }
+            if draft.text.isEmpty {
+                Text("Dictate your text. Say “New paragraph” or “Command mode”.")
+                    .font(.subheadline).foregroundStyle(.secondary)
+            } else {
+                ScrollView { Text(draft.text).frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled) }
+                    .frame(maxHeight: 125)
+            }
+            HStack {
+                Button(draft.active ? "Pause" : "Resume") {
+                    if draft.active { model.pauseDraft() } else { model.resumeDraft() }
+                }
+                Button("Discard", role: .destructive, action: model.discardDraft)
+                Spacer()
+                Button("Review insertion", action: model.reviewDraft)
+                    .disabled(draft.text.isEmpty)
+            }.disabled(model.busy)
+        }
+        .padding(14).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+    }
+
     private func review(_ item: ConsoleModel.Pending) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Label(item.label, systemImage: "hand.raised").font(.headline)
             Text(item.target.name).font(.subheadline).foregroundStyle(.secondary)
-            if case .point(let x, let y) = item.action, let image = item.preview {
+            if let (x, y) = item.point, let image = item.preview {
                 Image(nsImage: image)
                     .resizable()
                     .aspectRatio(contentMode: .fit)
@@ -389,6 +418,14 @@ struct ConsoleWindow: View {
                 Text("Polski").tag("pl-PL")
             }
             .disabled(model.voiceSession)
+            if model.locale == "en-US" {
+                HStack {
+                    Button("Prepare English speech", action: model.prepareSpeech)
+                        .disabled(model.preparing || model.voiceSession)
+                    Text(model.assetStatus.isEmpty ? "Optional Apple download for local transcription." : model.assetStatus)
+                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+            }
             Toggle("Direct commands only", isOn: $provider.commandsOnly)
                 .disabled(model.busy || provider.checking)
                 .help("Handle supported commands on this Mac without asking a model.")
@@ -425,7 +462,11 @@ struct ConsoleWindow: View {
                     HStack {
                         Button("Test connection", action: provider.checkConnection)
                             .disabled(provider.checking || (provider.plannerBackend.isRemote && provider.providerKey.isEmpty))
-                        Text(provider.connectionStatus).font(.caption).lineLimit(3)
+                        if provider.checking, let request = model.thinking {
+                            ThinkingIndicator(request: request)
+                        } else {
+                            Text(provider.connectionStatus).font(.caption).lineLimit(3)
+                        }
                     }
                 }
             }

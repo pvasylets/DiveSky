@@ -3,6 +3,55 @@
 enum NavigationReply {
     case repeatStep, reverse, resize(ScrollAmount), continueScroll
 
+    private static let repeatRequest = WholePhrase(#"(?:(?:do|try|repeat|repeating|run|make) )?(?:(?:it|this|that|the same|the same thing|the last (?:one|step|move)|that last (?:one|step|move)) )?(?:once again|one more time|again|once more|another time|all over again)|(?:repeat|repeating|redo|do) (?:it|that|the same|the last (?:one|step|move))"#)
+    private static let reverseRequest = WholePhrase(#"(?:(?:this time |do |go |move |go back |move back )?(?:in )?(?:the )?(?:exact )?(?:other way|opposite(?: way| direction)?)|reverse (?:that|the|this)(?: last)? (?:move|step|action)|undo the last move)"#)
+    private static let tabReturn = WholePhrase(#"(?:(?:go|take me|switch|bring me|get me) back to (?:the |my )?(?:tab|one) (?:i|we) (?:was|were) (?:just )?(?:on|using|in)(?: before| earlier)?|(?:take me |go )?back one tab the other way|(?:undo|reverse) (?:that|the|this)(?: last)? tab (?:switch|change))"#)
+    private static let smaller = WholePhrase(#"(?:(?:go|scroll|move|continue|keep scrolling|keep going|carry on) )?(?:a |one )?(?:tiny |little |small )?(?:bit|little|touch|smidge|tad|notch|fraction|little bit) (?:further|farther|more)"#)
+    private static let distance = WholePhrase(#"(?:(?:go|move|scroll|continue|keep going|keep scrolling)(?: for| by)? )?(another (?:half (?:a )?page|[a-z0-9 -]+ (?:pixels?|px))|[a-z0-9 -]+ (?:pixels?|px) (?:more|further|farther)|half (?:a )?page(?: more| further| farther)?)"#)
+    private static let explicitDirection = WholePhrase(#"(?:the )?same (?:amount|distance),? (?:but )?(?:going )?(up|down)(?:wards?)?"#)
+
+    /// These phrases depend on a previous operation. A missing or
+    /// incompatible referent must never become a guessed default direction.
+    static func contextual(_ words: String, previous: FollowUp?) -> Route? {
+        let missing = Route.clarify("What should I repeat or reverse?")
+        func repeatStep(_ reverse: Bool) -> Route {
+            guard let previous else { return missing }
+            return .followUp(previous.action(reverse: reverse))
+        }
+        if repeatRequest.match(words) != nil || ["carry on", "continue from there", "keep going that way"].contains(words) {
+            return repeatStep(false)
+        }
+        if reverseRequest.match(words) != nil { return repeatStep(true) }
+        if tabReturn.match(words) != nil {
+            guard case .tab = previous else { return missing }
+            return repeatStep(true)
+        }
+        if ["one more tab the same way", "another tab in that direction", "one more tab in the same direction"].contains(words) {
+            guard case .tab = previous else { return missing }
+            return repeatStep(false)
+        }
+        if ["reverse that last scroll", "reverse the last scroll", "back up by that much", "scroll the other way", "scroll the same way"].contains(words) {
+            guard previous?.scrollDirection != nil else { return missing }
+            return repeatStep(words != "scroll the same way")
+        }
+        if let direction = explicitDirection.capture(words) {
+            guard let last = previous?.scrollDirection else { return missing }
+            return repeatStep((direction == "up") != (last == .up))
+        }
+        if smaller.match(words) != nil {
+            guard let direction = previous?.scrollDirection else { return missing }
+            return .followUp(.scrollBy(direction, .small))
+        }
+        if let requested = distance.capture(words), requested != words || words.hasSuffix(" farther") {
+            guard let direction = previous?.scrollDirection else { return missing }
+            if requested.contains("half") { return .followUp(.scrollBy(direction, .half)) }
+            let normalized = requested.replacingOccurrences(of: "farther", with: "further")
+            guard let action = parse(normalized)?.resolve(previous) else { return missing }
+            return .followUp(action)
+        }
+        return nil
+    }
+
     static func parse(_ words: String) -> Self? {
         switch words {
         case "do it again", "do that once more", "repeat", "another one", "same again",

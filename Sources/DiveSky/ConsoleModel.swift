@@ -19,6 +19,12 @@ final class ConsoleModel {
         let target: DesktopApp
         let preview: NSImage?
         let newNumbers: [String]
+        var textPoint: (Int, Int)?
+
+        var point: (Int, Int)? {
+            if case .point(let x, let y) = action { return (x, y) }
+            return textPoint
+        }
 
         var label: String {
             switch action {
@@ -29,6 +35,21 @@ final class ConsoleModel {
     }
 
     var input = ""
+    private(set) var assetStatus = ""
+    private(set) var preparing = false
+
+    func prepareSpeech() {
+        guard !preparing else { return }
+        preparing = true
+        assetStatus = "Preparing on-device speech…"
+        Task {
+            defer { preparing = false }
+            do {
+                try await EnglishTranscription.prepareAssets()
+                assetStatus = "English speech is ready on this Mac."
+            } catch { assetStatus = error.localizedDescription }
+        }
+    }
     var locale = UserDefaults.standard.string(forKey: "speechLocale") ?? "en-US" {
         didSet { UserDefaults.standard.set(locale, forKey: "speechLocale") }
     }
@@ -40,6 +61,8 @@ final class ConsoleModel {
         let contents: String
         let preview: NSImage?
     }
+    private(set) var draft: Dictation?
+    private var draftTarget: DesktopApp?
     private(set) var disclosure: Disclosure?
     private(set) var target: DesktopApp?
 
@@ -91,10 +114,16 @@ final class ConsoleModel {
     @ObservationIgnored private var voiceFinishTime: ContinuousClock.Instant?
     @ObservationIgnored private var queued: Queued?
 
+    @ObservationIgnored private var conversation = Conversation()
     @ObservationIgnored private var recent: CommandContext?
 
     private struct Queued {
         var query: String
+        enum DraftOperation {
+            case insert(Dictation)
+            case revise(Dictation, String)
+        }
+        var operation: DraftOperation?
         var direct: [Action]?
         var followUp = false
         var choice: Control?
@@ -103,7 +132,12 @@ final class ConsoleModel {
     }
     @ObservationIgnored private let approval = ReviewGate()
 
-    var showHUD: Bool { voiceSession || busy }
+    var thinking: ModelRequest? { settings.planner.activity.current }
+    var showHUD: Bool { voiceSession || busy || thinking != nil }
+
+    init() {
+        settings.planner.activity.changed = { [weak self] in self?.sessionChanged?() }
+    }
 
     func refresh() {
         let own = ProcessInfo.processInfo.processIdentifier
@@ -117,6 +151,8 @@ final class ConsoleModel {
     func choose(_ candidate: DesktopApp?) {
         guard candidate != target else { return }
         if busy || voiceSession { stop() }
+        draft?.pause()
+        conversation = Conversation()
         recent = nil
         setStatus("")
         target = candidate
@@ -173,7 +209,7 @@ final class ConsoleModel {
                 try Task.checkCancellation()
                 listening = true
                 if !busy && !isError {
-                    setStatus(requireAddress ? "Say “\(addressWord)” before each command." : "Listening…")
+                    setStatus(draft?.active == true ? "Dictating · Say Command mode to pause." : requireAddress ? "Say “\(addressWord)” before each command." : "Listening…")
                 }
             } catch is CancellationError {
                 return
@@ -192,16 +228,17 @@ final class ConsoleModel {
         }
         let now = ContinuousClock().now
         if let voiceFinishTime {
-            if now - voiceFinishTime >= .milliseconds(180) { submitSpokenTurn() }
+            if now - voiceFinishTime >= .seconds(2) {
+                endVoice()
+                setStatus("Speech did not finalize. No action was taken. Please repeat.", error: true)
+            }
             return
         }
-        guard listening, spokenTurn.isReady(at: now, lastSound: speech.lastSound) else { return }
-        if let phrase = VoiceTurn.command(spokenTurn.text, requireAddress: requireAddress),
-           CommandParser.spokenDirections(phrase) != nil {
-            submitSpokenTurn()
-            return
-        }
+        let activity = speech.activity
+        guard listening, spokenTurn.isReady(at: now, lastSound: activity.lastSound,
+            heardSpeech: activity.heardSpeech, dictating: draft?.active == true) else { return }
         voiceFinishTime = now
+        if !busy { setStatus("Transcribing…") }
         speech.finish()
     }
 
@@ -216,9 +253,9 @@ final class ConsoleModel {
                 return
             }
         }
-        if final || (error != nil && !spokenTurn.text.isEmpty && voiceFinishTime != nil) {
+        if final && error == nil {
             submitSpokenTurn()
-        } else if let error, text == nil {
+        } else if let error {
             endVoice()
             setStatus(error, error: true)
         }
@@ -226,13 +263,13 @@ final class ConsoleModel {
 
     private func submitSpokenTurn() {
         guard voiceSession else { return }
-        let command = VoiceTurn.command(spokenTurn.text, requireAddress: requireAddress)
+        let command = draft?.active == true ? spokenTurn.text : VoiceTurn.command(spokenTurn.text, requireAddress: requireAddress)
         let ended = speech.lastSound
         speech.cancel()
         listening = false
         spokenTurn = VoiceTurn()
         voiceFinishTime = nil
-        if let command {
+        if let command, !command.isEmpty {
             voiceAttempts += 1
             submit(command, spokenAt: ended)
         }
@@ -259,9 +296,35 @@ final class ConsoleModel {
     }
 
     private func submit(_ query: String, spokenAt: ContinuousClock.Instant? = nil) {
+        if VoiceTurn.isStop(query) { stop(); return }
+        if draft?.active == true {
+            if !busy { elapsed = nil; firstAction = nil }
+            guard !busy else { setStatus("The editor is busy. Please repeat after it finishes.", error: true); return }
+            if let result = draft?.hear(query) { handleDraft(result) }
+            return
+        }
+        let phrase = query.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: " .!?,"))
+        if ["resume dictation", "continue dictation", "resume my draft", "resume draft"].contains(phrase) {
+            resumeDraft()
+            return
+        }
+        if draft != nil && ["insert draft", "insert the draft", "review draft"].contains(phrase) {
+            handleDraft(.review)
+            return
+        }
+        if ["forget that", "forget the last command", "clear context"].contains(phrase) {
+            queued = nil
+            currentRun?.cancel()
+            respond(false)
+            conversation = Conversation()
+            recent = nil
+            setStatus("Command context cleared.")
+            return
+        }
         let submitted = ContinuousClock.now
         let context = recent.flatMap { $0.valid(for: target?.id, at: submitted) ? $0 : nil }
-        let route = IntentRouter.route(query, bundle: target?.bundle, previous: context?.navigation, spoken: spokenAt != nil)
+        let route = conversation.reply(query, for: target?.id, at: submitted)
+            ?? IntentRouter.route(query, bundle: target?.bundle, previous: context?.navigation, spoken: spokenAt != nil)
         switch route {
         case .stop: stop()
         case .choose(let position):
@@ -279,6 +342,7 @@ final class ConsoleModel {
     }
 
     private func clarify(_ message: String) {
+        conversation = Conversation()
         recent = nil
         queued = nil
         currentRun?.cancel()
@@ -301,15 +365,20 @@ final class ConsoleModel {
     }
 
     func stop() {
+        draft?.pause()
+        conversation = Conversation()
         recent = nil
         endVoice()
         queued = nil
         currentRun?.cancel()
+        settings.cancelCheck()
         respond(false)
         setStatus(busy ? "Stopping…" : "Stopped.")
     }
 
     func clearActivity() {
+        discardDraft()
+        conversation = Conversation()
         recent = nil
         setStatus("")
         controls = []
@@ -343,6 +412,8 @@ final class ConsoleModel {
     }
 
     private func start(_ command: Queued) {
+        let trail = conversation
+        conversation = Conversation()
         recent = nil
         let inputGuard = InputGuard()
         let origin = NSWorkspace.shared.frontmostApplication?.processIdentifier
@@ -352,7 +423,7 @@ final class ConsoleModel {
         voiceToAction = nil
         trusted = AXIsProcessTrusted()
         screenText = nil
-        setStatus("Running…")
+        setStatus(command.direct == nil ? "Checking the window…" : "Running…")
         let selected = target
         currentRun = Task { @MainActor in
             let clock = ContinuousClock()
@@ -369,9 +440,20 @@ final class ConsoleModel {
             }
             do {
                 try inputGuard.check()
-                if let actions = command.direct {
+                if let operation = command.operation {
+                    try await executeDraft(operation, input: inputGuard)
+                } else if let actions = command.direct {
+                    let preserve: Bool
+                    if let selected, actions.allSatisfy({ FollowUp($0) != nil }) {
+                        preserve = await desktop.hasCurrentAnchor(selected)
+                    } else { preserve = false }
                     try await executeDirect(actions, command: command, selected: selected, origin: origin,
                                             startTime: startTime, inputGuard: inputGuard)
+                    try Task.checkCancellation()
+                    if let target, let step = recent?.navigation {
+                        if command.followUp || preserve { conversation = trail }
+                        conversation.record(step, for: target.id)
+                    }
                 } else {
                     try settings.requirePlanner()
                     guard let selected else { throw DesktopError.noTarget }
@@ -421,6 +503,9 @@ final class ConsoleModel {
             destination = app
             remaining.removeFirst()
         } else if case .visit(let url) = actions.first {
+            if actions.last == .surface(.compose), draft?.text.isEmpty == false {
+                throw DesktopError.unsupported("Resume the existing draft or discard it before starting a new one.")
+            }
             let app = try await AppLauncher.visit(url, using: selected)
             chooseAfterOpen(app)
             append("Opened \(url.host ?? "website")", app.name)
@@ -428,6 +513,12 @@ final class ConsoleModel {
             markFirstAction(startTime, spokenAt: command.spokenAt)
             destination = app
             remaining.removeFirst()
+            if !remaining.isEmpty {
+                guard SiteNavigation.verifiedContinuation(actions) else {
+                    throw DesktopError.stale
+                }
+                try await desktop.waitForDestination(url, in: app, input: inputGuard)
+            }
         }
         guard !remaining.isEmpty else { return }
         guard let app = destination else { throw DesktopError.noTarget }
@@ -473,7 +564,7 @@ final class ConsoleModel {
         let runner = PlanRunner(desktop: desktop, settings: settings)
         let result = try await runner.run(goal: goal, app: app) { snapshot in
             controls = snapshot.controls
-            setStatus("Planning the next action…")
+            setStatus(settings.includeFrame && !IntentRouter.isDraft(goal) ? "Reading the screen…" : "Checking controls…")
         } disclose: { provider, contents, image in
             disclosure = Disclosure(provider: provider, contents: contents, preview: image)
             setStatus("Review data before sending.")
@@ -503,7 +594,39 @@ final class ConsoleModel {
                          frame: WindowReader.Frame? = nil, title: String? = nil,
                          inputGuard: InputGuard, activationOrigin: pid_t? = nil, choice: Control? = nil) async throws {
         let planned = planGoal != nil
+        var textHit: WindowReader.TextHit?
         switch action {
+        case .surface(let intent):
+            guard !planned else { throw DesktopError.stale }
+            setStatus("Finding \(intent.rawValue.lowercased())…")
+            let workflow = SurfaceWorkflow(desktop: desktop, app: app)
+            let result = try await workflow.run(intent, input: inputGuard, origin: activationOrigin,
+                                                hasDraft: draft?.text.isEmpty == false) { control in
+                try Task.checkCancellation()
+                self.pending = Pending(action: .press(control.name), control: control, target: app,
+                                       preview: nil, newNumbers: [])
+                self.setStatus("Check the control for “\(intent.rawValue)” before clicking.")
+                self.reveal?()
+                guard try await self.approval.wait() else { throw CancellationError() }
+                let consent = InputGuard()
+                let origin = NSWorkspace.shared.frontmostApplication?.processIdentifier
+                try await AppLauncher.activate(app, from: origin)
+                try consent.check()
+                return consent
+            }
+            try Task.checkCancellation()
+            switch result {
+            case .editor(let id):
+                draft = Dictation(editor: id)
+                draftTarget = app
+                setStatus("Dictating · Say Command mode to pause.")
+            case .mediaRequired:
+                setStatus("Instagram requires a photo or video. Choose media yourself before dictating a caption.")
+            case .dispatched:
+                setStatus("\(intent.rawValue) · Input sent to \(app.name).")
+            }
+            append(intent.rawValue, app.name)
+            return
         case .inspect:
             let snapshot = try await desktop.inspect(app)
             controls = snapshot.controls
@@ -515,10 +638,10 @@ final class ConsoleModel {
             let snapshot = try await desktop.inspect(app)
             try await AppLauncher.activate(app, from: activationOrigin)
             try await desktop.validateWindow(app)
-            try await WindowReader.click(text: text, app: app, title: snapshot.title, inputGuard: inputGuard)
-            append("Clicked text \(text)", "Matched one visible text region in \(app.name).")
-            setStatus("Action sent to \(app.name).")
-            return
+            setStatus("Finding text on screen…")
+            textHit = try await WindowReader.locate(text: text, app: app, title: snapshot.title)
+            try inputGuard.check()
+            try await desktop.validateWindow(app)
         case .readWindow:
             try await AppLauncher.activate(app, from: activationOrigin)
             let title = try? await desktop.windowTitle(app)
@@ -533,6 +656,9 @@ final class ConsoleModel {
         default: break
         }
 
+        if !planned, case .key = action, ActionReview.needsApproval(action, planned: false) {
+            _ = try await desktop.inspect(app)
+        }
         if case .shortcut(let shortcut) = action {
             _ = try shortcut.event(in: app.bundle)
             if !planned && shortcut.review { _ = try await desktop.inspect(app) }
@@ -562,15 +688,16 @@ final class ConsoleModel {
         var guardAtDispatch = inputGuard
         var origin = activationOrigin
         if let choice, control != choice { throw DesktopError.stale }
-        if choice != nil || spatial || partialMatch || ActionReview.needsApproval(action, planned: planned) {
-            let preview = frame.map { NSImage(cgImage: $0.image, size: .zero) }
+        if choice != nil || spatial || partialMatch || control.map(ActionReview.reviewsControl) == true || ActionReview.needsApproval(action, planned: planned) {
+            let preview = (textHit?.frame ?? frame).map { NSImage(cgImage: $0.image, size: .zero) }
             let numbers: [String]
             if case .type(let text) = action, let planGoal {
                 numbers = DraftReview.newNumbers(in: text, comparedWith: planGoal)
             } else {
                 numbers = []
             }
-            let item = Pending(action: action, control: control, target: app, preview: preview, newNumbers: numbers)
+            let item = Pending(action: action, control: control, target: app, preview: preview,
+                               newNumbers: numbers, textPoint: textHit.map { ($0.x, $0.y) })
             if spatial { setStatus("Check the suggested neighboring control before clicking.") }
             else if partialMatch { setStatus("Only part of this label matched. Check the full name.") }
             else { setStatus("Review the proposed action.") }
@@ -583,10 +710,15 @@ final class ConsoleModel {
             origin = NSWorkspace.shared.frontmostApplication?.processIdentifier
         }
         try Task.checkCancellation()
+        if planned { setStatus("Applying approved action…") }
         try await AppLauncher.activate(app, from: origin)
         try guardAtDispatch.check()
         try await desktop.validateWindow(app)
-        if case .point(let x, let y) = action {
+        if case .pressText = action {
+            guard let textHit else { throw DesktopError.stale }
+            try await WindowReader.click(x: textHit.x, y: textHit.y, from: textHit.frame, app: app,
+                                         title: textHit.title, inputGuard: guardAtDispatch)
+        } else if case .point(let x, let y) = action {
             guard settings.includeFrame, let frame else { throw DesktopError.stale }
             try await WindowReader.click(x: x, y: y, from: frame, app: app, title: title, inputGuard: guardAtDispatch)
         } else if case .gesture(let gesture) = action {
@@ -595,7 +727,7 @@ final class ConsoleModel {
         } else {
             let verifyFocus: Bool
             switch action {
-            case .key, .type: verifyFocus = planned
+            case .key, .type: verifyFocus = planned || ActionReview.needsApproval(action, planned: false)
             case .shortcut(let shortcut): verifyFocus = planned || shortcut.review
             default: verifyFocus = false
             }
@@ -621,5 +753,75 @@ final class ConsoleModel {
     private func append(_ label: String, _ detail: String) {
         records.insert(Record(label: label, detail: detail), at: 0)
         if records.count > 40 { records.removeLast() }
+    }
+}
+
+@MainActor
+extension ConsoleModel {
+    func pauseDraft() {
+        draft?.pause()
+        setStatus("Command mode. Your draft is still in DiveSky.")
+    }
+
+    func discardDraft() {
+        draft = nil
+        draftTarget = nil
+        setStatus("Draft cleared.")
+    }
+
+    func resumeDraft() {
+        guard let draftTarget, target == draftTarget, draft != nil, !busy else {
+            setStatus("Return to the original app or focus an editor and start dictation.", error: true)
+            return
+        }
+        draft?.resume()
+        setStatus("Dictating · Say Command mode to pause.")
+    }
+
+    func reviewDraft() { handleDraft(.review) }
+
+    private func handleDraft(_ result: Dictation.Result) {
+        guard let draft else { return }
+        switch result {
+        case .updated, .unchanged: setStatus("Dictating · \(draft.text.count) characters · Not inserted")
+        case .problem(let message): setStatus(message, error: true)
+        case .paused: pauseDraft()
+        case .discard: discardDraft()
+        case .command(let next): submit(next)
+        case .review:
+            guard !busy, target == draftTarget, !draft.text.isEmpty else {
+                setStatus("Return to the draft’s original editor before inserting text.", error: true)
+                return
+            }
+            self.draft?.pause()
+            enqueue(Queued(query: "Insert draft", operation: .insert(draft)))
+        case .revise(let instruction):
+            enqueue(Queued(query: "Revise draft", operation: .revise(draft, instruction)))
+        }
+    }
+
+    private func executeDraft(_ operation: Queued.DraftOperation, input: InputGuard) async throws {
+        guard let target, target == draftTarget else { throw DesktopError.stale }
+        switch operation {
+        case .insert(let copy):
+            pending = Pending(action: .type(copy.text), control: nil, target: target, preview: nil, newNumbers: [])
+            setStatus("Review this draft. Insertion never submits it.")
+            reveal?()
+            guard try await approval.wait() else { throw CancellationError() }
+            let guardAtReview = InputGuard()
+            let origin = NSWorkspace.shared.frontmostApplication?.processIdentifier
+            try await AppLauncher.activate(target, from: origin)
+            guard draft?.editor == copy.editor, draft?.text == copy.text else { throw DesktopError.stale }
+            try await desktop.insertDraft(copy.text, id: copy.editor, target: target, input: guardAtReview)
+            discardDraft()
+            setStatus("Draft verified in the editor. Nothing was posted.")
+        case .revise(let copy, let instruction):
+            let editor = DraftRevision(settings: settings)
+            let text = try await editor.revise(copy, instruction: instruction, appName: target.name)
+            try input.check()
+            guard draft == copy else { throw DesktopError.stale }
+            draft?.change(to: text, revision: true)
+            setStatus("Draft revised locally. Say Undo that to restore the previous version.")
+        }
     }
 }

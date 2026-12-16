@@ -30,6 +30,30 @@ Typed command or VoiceTurn
 
 OpenDive uses a persistent Gemini Live connection for voice, window images and captions. This approach supports broader interpretation and incurs network and inference time. DiveSky uses a local path for common commands and keeps screenshots out of that path. The current model path makes a request for each proposed action and is intended for bounded tasks.
 
+## English interaction boundaries
+
+- `EnglishTranscription` uses installed on-device SpeechAnalyzer assets. The
+  legacy on-device recognizer remains available when the new module cannot
+  be prepared. `AnalyzerStream` isolates the tap buffer, bounds backlog and
+  fails the turn if processing cannot keep up. Only an explicit stop may
+  interrupt while the result is still provisional.
+- `Conversation` retains at most ten navigation actions for 30 seconds in the
+  same process. `CommandContext` owns the current control choices. A tab
+  switch can precede one viewport command in an identified browser, subject
+  to a new window observation. Manual input interrupts the chain.
+- `SurfaceWorkflow` uses `SiteNavigation` for known HTTPS destinations and
+  `SurfaceResolver` for enabled controls. Focus must resolve to a live field.
+  Ambiguous controls stop. A generic action button requires fresh approval,
+  including when it looks like a composer or playback control.
+- `Dictation` stages text and edits in memory. `DraftRevision` accepts
+  text-only output from a local planner. `EditorBinding` records process,
+  window, focused element and a transient value fingerprint. Insertion
+  checks those again after review and verifies the resulting value.
+  Partial insertion is possible if focus changes halfway through typing.
+- `ModelActivity` owns the active provider and image disclosure. Planner
+  settings checks and commands share this lifecycle. Each call has a
+  separate identity so a late cancellation cannot hide another request.
+
 ## End-to-end comparison
 
 Use the same Mac, browser, page and audio environment for both agents. Keep a clean test window so unrelated browser tabs and other apps remain outside the test.

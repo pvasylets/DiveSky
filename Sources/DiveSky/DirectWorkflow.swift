@@ -25,10 +25,19 @@ struct DirectWorkflow {
     func run(_ actions: ArraySlice<Action>, origin: pid_t?, followUp: Bool,
              measureSince: ContinuousClock.Instant?,
              onSearch: () -> Void, dispatch: (Action, pid_t?) async throws -> Void) async throws -> Observation {
-        if followUp {
+        let scrolling: Bool = switch actions.last {
+        case .scroll, .scrollBy: true
+        default: false
+        }
+        if followUp && scrolling {
+            try await desktop.validateScrollDocument(target)
+        } else if followUp {
             try await desktop.validateWindow(target)
         } else if actions.count > 1 || (actions.first != .inspect && actions.first != .readWindow) {
             try await desktop.pin(target)
+        }
+        if actions.count > 1, actions.first == .navigate(.previousTab) || actions.first == .navigate(.nextTab) {
+            guard AppLauncher.browsers.contains(target.bundle) else { throw DesktopError.stale }
         }
         let baseline: WindowReader.Frame?
         if measureSince != nil {
@@ -54,6 +63,10 @@ struct DirectWorkflow {
             if let baseline, let measureSince, index == 0 {
                 probe = Task { await WindowReader.changeDelay(from: baseline, app: target, since: measureSince) }
             }
+            if (action == .navigate(.nextTab) || action == .navigate(.previousTab)),
+               AppLauncher.browsers.contains(target.bundle) {
+                try await desktop.pinSwitchedTab(target, input: inputGuard)
+            }
             if action == .navigate(.musicSearch) || action == .navigate(.find) {
                 // Even a standalone search must succeed before the console
                 // remembers it as a target for “again” or “back”.
@@ -61,6 +74,7 @@ struct DirectWorkflow {
                 onSearch()
             }
         }
+        if scrolling { await desktop.rememberScrollDocument(target) }
         guard let probe else { return .disabled }
         let delay = await probe.value
         try Task.checkCancellation()

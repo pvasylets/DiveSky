@@ -1,5 +1,41 @@
 # Verification
 
+## English workflows in development
+
+These are development observations from successive candidate builds on an
+Apple silicon Mac, macOS 26, Swift 6.4.4. They are not a release sign-off.
+Use [the acceptance criteria](acceptance.md) and [the replay guide](../Tests/Speech/README.md)
+to repeat the checks. No recordings or account data are included.
+
+| Check | Result | Limits |
+| --- | --- | --- |
+| Swift tests | 83 passed in the last standard run | Optional integrations and timed trials require environment flags |
+| Release text routing | 102,981 expected outcomes, p95 0.249 ms | 102,787 are generated, 194 handwritten. This excludes speech and execution |
+| AndroidControl | 1,013 of 1,048 exact, 9 wrong direct, 26 abstentions | Narrow selection, previously seen |
+| Broader AndroidControl diagnostic | 11,670 of 12,139 expected, 17 wrong direct, 452 abstentions | 11,166 cases check tap family only. These cannot establish target accuracy |
+| Conversational follow-ups | 31 of 70 on first review, 69 of 70 after fixes | The second result reuses the prompts. Obtain a fresh blind evaluation |
+| SpeechAnalyzer | 4.19% quiet WER and 9.43% at 15 dB on 108 synthetic clips per condition | In an earlier routing run 89 of 96 quiet commands and 71 of 96 noisy commands matched |
+| Read speech | 3.74% quiet WER and 5.74% at 15 dB over 73 clips per condition. A 313 s concatenation had 4.09% WER | Reading differs from spontaneous requests |
+| Streaming latency | 108 quiet clips, p95 first transcript 1,087 ms, end decision 462 ms, final 529 ms, no early cuts | Measured before the adaptive noise change. Repeat both conditions |
+| Local planning | 20 warm Ollama qwen3-vl:2b text requests, p95 183 ms. Initial request 10.85 s | Synthetic button selection only |
+| Thinking indicator | Offscreen p95 1.45 ms, maximum 81.1 ms across 32 draws | Real display presentation remains unmeasured |
+| Isolated console | Last checkpoint 1,100 requests, stopped before two hours | No target or real input. Repeat for the full duration |
+
+### Live observations
+
+- On Opera Air the X and LinkedIn editors received a confirmed test string.
+  Both fields were cleared afterward without publication. Instagram reached
+  its media picker without selecting a file. Site search focus was verified
+  on X, LinkedIn, Instagram, GitHub and YouTube. Dynamic feed loading could
+  still interrupt follow-up scrolling.
+- On Chrome, five six-move batches increased the score on Play 2048.
+  Five navigation sequences each on the Python tutorial and WCAG pages
+  matched all 50 expected scroll offsets. This is a narrow transfer check.
+- TextEdit received the reviewed text in a disposable document. Cold start
+  sometimes exposed the file picker late. Maps, Spotify and Reddit search
+  were not confirmed. The full cross-application matrix, a balanced blind
+  language set and continuous reliability checks are still open.
+
 ## Transfer to external instructions
 
 The [optional cross-domain evaluation](../Tests/External/README.md) compares the v0.2.0 router and subsequent changes on the same human-authored steps. The first held-out run matched 1,013 of 1,048 expected decisions, with 9 incorrect direct results and 26 abstentions. Application launches account for 684 cases. This is a narrow transfer check with only 43 distinct masked forms.

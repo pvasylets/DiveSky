@@ -1,5 +1,10 @@
 {
   "slots": {
+    "leadIn": ["", "actually, ", "well, ", "um, ", "okay, ", "can you ", "could you ", "let's ", "I want to ", "please "],
+    "goSee": ["show me", "open", "go to", "take me to", "pull up", "see", "switch to", "bring up", "look at", "view", "jump to", "display"],
+    "posting": ["start", "begin", "start composing", "begin drafting", "start writing", "start working on", "compose", "draft", "open", "open up", "bring up", "pull up", "prepare", "make", "write", "create"],
+    "draftKind": ["post", "tweet", "status update", "update", "post editor", "post composer"],
+    "draftArticle": ["a", "a new", "a fresh", "a blank", "the", "my", "my new", "another"],
     "polite": ["", "please ", "could you ", "can you ", "would you please ", "let's ", "I need you to ", "go ahead and ", "I'd like you to ", "okay, "],
     "ask": ["", "please ", "could you ", "can we ", "let's ", "would you "],
     "surface": ["the page", "this document", "my feed", "this page", "the feed", "the list", "the webpage", "this window", "the results", "the content"],
@@ -49,6 +54,20 @@
     "hypothetical": ["how do I", "how can I", "what if I", "what happens when I", "should I", "could I", "can I", "where do I", "why should I", "when should I"]
   },
   "groups": [
+    {"family": "composer", "forms": ["{leadIn}{posting} {draftArticle} {draftKind}"], "expect": ["Start a post"]},
+    {"family": "sections", "forms": ["{leadIn}{goSee} my profile", "{leadIn}{goSee} the profile page", "{leadIn}{goSee} my account profile"], "expect": ["Show profile"]},
+    {"family": "sections", "forms": ["{leadIn}{goSee} my saved items", "{leadIn}{goSee} my bookmarks", "{leadIn}{goSee} my saved posts"], "expect": ["Show saved items"]},
+    {"family": "sections", "forms": ["{leadIn}{goSee} the music library", "{leadIn}{goSee} my video library", "{leadIn}{goSee} my library"], "expect": ["Show library"]},
+    {"family": "sections", "forms": ["{leadIn}{goSee} the issues tab", "{leadIn}{goSee} the repository issues", "{leadIn}{goSee} the open issues"], "expect": ["Show issues"]},
+    {"family": "sections", "forms": ["{leadIn}{goSee} the pull requests tab", "{leadIn}{goSee} the pull requests"], "expect": ["Show pull requests"]},
+    {"family": "sections", "forms": ["{leadIn}{goSee} the readme", "{leadIn}{goSee} the readme file", "{leadIn}{goSee} the repository readme"], "expect": ["Show README"]},
+    {"family": "sections", "forms": ["{leadIn}{goSee} the trending page", "{leadIn}{goSee} the trending videos"], "expect": ["Show trending"]},
+    {"family": "sections", "forms": ["{leadIn}{goSee} my account settings", "{leadIn}{goSee} the site settings"], "expect": ["Show site settings"]},
+    {"family": "sections", "forms": ["{leadIn}{goSee} my timeline", "{leadIn}{goSee} my home feed", "{leadIn}{goSee} the feed", "{leadIn}{goSee} the news feed"], "expect": ["Open home feed"]},
+    {"family": "sections", "forms": ["{leadIn}{goSee} my following feed"], "expect": ["Show following feed"]},
+    {"family": "sections", "forms": ["{leadIn}{goSee} the explore page", "{leadIn}{goSee} the discover page"], "expect": ["Explore"]},
+    {"family": "sections", "forms": ["{leadIn}{goSee} the for you feed", "{leadIn}{goSee} the for you tab", "{leadIn}{goSee} the recommended feed"], "expect": ["Show recommended feed"]},
+    {"family": "site search", "forms": ["{leadIn}search for {payload}", "{leadIn}search this site for {payload}", "{leadIn}look up {payload}"], "expect": ["Focus site search", "type {payload}"]},
     {"family": "scroll", "forms": ["{ask}{scroll} {surface} {down}", "{ask}scroll {down} through {surface}", "{ask}take me further down on {surface}"], "expect": ["Scroll down"]},
     {"family": "fine movement", "forms": ["{ask}move {surface} {small} down", "{ask}scroll down {small} on {surface}", "{ask}go a little further {down}", "{ask}take me {down} {small}"], "expect": ["Scroll down a little"]},
     {"family": "half page", "forms": ["{polite}{scroll} half a page {down}", "{polite}{scroll} {down} half a page", "{polite}go down by half a page"], "expect": ["Scroll down half a page"]},

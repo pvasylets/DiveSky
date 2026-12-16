@@ -22,10 +22,11 @@ public enum SpeechVocabulary {
 
     /// Repairs are confined to complete spoken destinations.
     static let destinations: [String: String] = CommandLanguage.aliases([
-        ("GitHub", "get hub|git hap|git hab|гит хаб|гид хаб|гит хабб"),
+        ("GitHub", "get hub|git hap|git hab|jet hub|jethub|gitab|jit hub|гит хаб|гид хаб|гит хабб"),
         ("LinkedIn", "linked inn|link din|линк един|линк ин|линкединн"),
         ("Spotify", "spot if i|spot i fy|споти фай|спотифаи"),
         ("Instagram", "insta gram|инста грам|инста грамм"),
+        ("TextEdit", "text edit"), ("YouTube", "you tube"),
         ("Calendar", "calender|кален дарь"), ("2048", "twenty forty 8|двадцать сорок восемь")
     ])
 }

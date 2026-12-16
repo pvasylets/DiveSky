@@ -55,7 +55,16 @@ enum WindowReader {
         return String(blocks.map(\.text).joined(separator: "\n").prefix(4000))
     }
 
-    static func click(text: String, app: DesktopApp, title: String?, inputGuard: InputGuard) async throws {
+    struct TextHit {
+        let frame: Frame
+        let title: String?
+        let x: Int
+        let y: Int
+    }
+
+    /// Matching never dispatches input. The caller must pass the proposal
+    /// through the same review path as a model-suggested point.
+    static func locate(text: String, app: DesktopApp, title: String?) async throws -> TextHit {
         let frame = try await capture(app: app, title: title)
         let blocks = try await recognize(frame.image)
         let candidates = blocks.enumerated().map {
@@ -75,7 +84,7 @@ enum WindowReader {
         let rect = blocks[hit.id - 1].box
         let x = Int(rect.midX * 1000)
         let y = Int((1 - rect.midY) * 1000)
-        try await click(x: x, y: y, from: frame, app: app, title: title, inputGuard: inputGuard)
+        return TextHit(frame: frame, title: title, x: x, y: y)
     }
 
     static func click(x: Int, y: Int, from previous: Frame, app: DesktopApp, title: String?, inputGuard: InputGuard) async throws {

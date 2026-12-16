@@ -47,3 +47,12 @@ We remove repeated normalized inputs and overlaps with the existing TSV and JSON
 The test set contains 43 distinct forms after replacing target values. Its 96.7% result mostly reflects handling explicit application names and quoted control labels. The separate development set went from 65/390 to 380/390. The small browser diagnostic went from 34/35 to 35/35 after fixing destination handling. The browser cases were inspected during development.
 
 A wrong direct action here means a mismatched router output. No actual action was dispatched. An abstention can be appropriate, for example when a bare “enter” request might refer to a mode or to text. The check cannot measure live speech, keyboard focus, installed app availability, real page layouts or end-to-end success. See [the practice exercise](../../CONTRIBUTING.md#practice-without-an-account) for a separate interaction check.
+
+## Broader diagnostic
+
+After the AndroidControl download, run `python3 -B Tests/External/transfer.py`.
+This second filter excludes the original selection and local language fixtures.
+It includes unquoted controls whose original action has coordinates only.
+For those cases, `tapFamily` checks the operation family only. It cannot
+establish which element would be clicked. Keep its score separate from the
+exact target check. Its examples are development diagnostics once examined.
