@@ -170,7 +170,25 @@ actor Desktop {
         throw DesktopError.stale
     }
 
-    var searchField: AXUIElement?
+    private var browserFind: AXUIElement?
+    var searchField: AXUIElement? {
+        didSet { browserFind = nil }
+    }
+
+    /// A page can intercept Cmd-F and put focus on its own search field.
+    /// Require a complete path to the browser window outside all web areas.
+    private func requireBrowserChrome(_ field: AXUIElement) throws {
+        guard let window = pinned?.element else { throw DesktopError.window }
+        var node: AXUIElement? = field
+        for _ in 0..<64 {
+            try Task.checkCancellation()
+            guard let item = node else { break }
+            if CFEqual(item, window) { return }
+            guard let role: String = read(item, kAXRoleAttribute), role != "AXWebArea" else { break }
+            node = readElement(item, kAXParentAttribute)
+        }
+        throw DesktopError.stale
+    }
     private var focusBeforeSearch: AXUIElement?
     var requestedField: FieldRequest<AXUIElement>?
 
@@ -386,6 +404,7 @@ actor Desktop {
                       try insertionCaret(field, value: value) == reviewedEditor.caret else { throw DesktopError.stale }
             }
             if let searchField, !CFEqual(searchField, field) { throw DesktopError.stale }
+            if browserFind != nil { try requireBrowserChrome(field) }
             if committedPage != nil { try requirePageField(field, target: target) }
             var settable = DarwinBoolean(false)
             let attribute = kAXSelectedTextAttribute as CFString
@@ -526,10 +545,13 @@ actor Desktop {
                    (labels.isEmpty ? [""] : labels).contains(where: {
                        TextFocus.isSearch(role: role, subrole: subrole, label: $0)
                    }) {
+                    let browser = !site && AppLauncher.browsers.contains(target.bundle)
+                    if browser { try requireBrowserChrome(field) }
                     if site { try requirePageField(field, target: target) }
                     requestedField = FieldRequest(pid: target.id)
                     requestedField?.verified = field
                     searchField = field
+                    if browser { browserFind = field }
                     return
                 }
             }

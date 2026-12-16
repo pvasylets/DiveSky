@@ -23,8 +23,8 @@ public enum IntentRouter {
     private static let control = expression(#"^(?:press|activate|hit|choose|select|focus(?: on)?|push)\s+(?=(?:the )?(?:button|link|field|text field|text box|tab|option) )"#)
     private static let typing = expression(#"^(?:type(?: exactly| the words| the following(?: text| words)?)?|insert text|enter text|input text|dictate|напечатай|введи|вставь текст|набери|wpisz|wstaw tekst|wprowadź|wprowadz)[:：]?\s+"#)
     private static let siteQuery = expression(#"^(?:search (?:this site|this app|the site|here) for|look up|search for)\s+"#)
-    private static let pageQuery = expression(#"^(?:(?:find|search|look) (?:on (?:this|the) page|in (?:this|the) (?:window|page|document))(?: for)?|найди (?:на (?:этой )?странице|в (?:этом )?окне)|znajd[zź] (?:na (?:tej )?stronie|w (?:tym )?oknie))\s*[:：]?\s+"#)
-    private static let pageSuffix = expression(#"^(?:find|look for|search for)\s+(.+)\s+(?:on (?:the|this) page|in (?:this|the) (?:window|document))$"#)
+    private static let pageQuery = expression(#"^(?:(?:find|search|look) (?:on (?:this|the) page|in (?:this|the) (?:window|page|document)|(?:this|the) page(?= for ))(?: for)?|найди (?:на (?:этой )?странице|в (?:этом )?окне)|znajd[zź] (?:na (?:tej )?stronie|w (?:tym )?oknie))\s*[:：]?\s+"#)
+    private static let pageSuffix = expression(#"^(?:find|look for|search for)\s+(?:the words? )?(.+)\s+(?:on (?:the|this) page|in (?:this|the) (?:window|document))$"#)
     private static let ordinal = WholePhrase(#"(?:(?:choose|pick|выбери|выбираю|wybierz) )?(?:the )?([a-zа-яё]+)(?: one| option| вариант)?"#)
     private static let numbered = WholePhrase(#"(?:option|number|номер|вариант|numer|opcja) ([0-9]{1,3})"#)
     private static let ask = Route.clarify("Please specify one unambiguous action and its target.")
@@ -34,6 +34,8 @@ public enum IntentRouter {
     }
 
     private static let correction = WholePhrase(#"(?:(?:sorry|oops|actually|no|wait),? )?(?:(?:i meant(?: to say)?|make that|i mean) (.+?)|use (.+?) instead)"#)
+    private static let unresolvedTarget = WholePhrase(#"(?:(?:click|tap|press|choose|select|open|launch|show|go to|switch to|take me back to) (?:on )?(?:the )?(?:(?:whichever|whatever|either)(?: .+)?|(?:some |any |this |that |the )?one (?:at|near|above|below|under|by|beside|from|on|in|to) .+|(?:other|same|different) (?:one|tab|window|app|button|link)|that one))"#)
+    private static let startRunning = WholePhrase(#"(?i)get (safari|chrome|google chrome|opera air|finder|notes|textedit|calendar|maps|mail|spotify) up and running"#)
     private static let vagueReference = WholePhrase(#"(?:(?:open(?: up)?|launch|start|show|go to|click|tap|press|select|choose|switch to) (?:on )?(?:that |this |the |either |another )?(?:other |same |previous |next )?one(?: on (?:the )?(?:left|right)| from before)?|(?:go|take me|switch) there(?: instead)?)"#)
     private static let clickChoice = WholePhrase(#"(?:click|tap|press)(?: on)? (?:the )?((?:first|second|third|fourth|fifth|sixth) (?:one|match|option|result|item))"#)
     private static let relativeChoice = WholePhrase(#"(?:(?:go with|take|pick|choose|select|i was thinking of|i meant|make it) )?(?:the )?(?:(?:option|result|item|choice) )?(?:number )?(one|two|three|four|five|six|first|second|third|fourth|fifth|sixth)(?: (?:item|one|option|choice|result|match|link))?"#)
@@ -74,6 +76,7 @@ public enum IntentRouter {
         }
         let utterance = replyWords(rest)
         let scoped = removing(suffix, from: removing(prefix, from: rest))
+        if let name = startRunning.capture(scoped) { return .direct([.open(name)]) }
         if let app = blankDocument.capture(utterance), let kind = blankDocument.capture(utterance, index: 2),
            (app == "notes") == (kind == "note") {
             return .direct([.open(app == "notes" ? "Notes" : "TextEdit"), .key(.newDocument)])
@@ -140,7 +143,7 @@ public enum IntentRouter {
             let cleaned = repairDestination(NamedTarget.reorder(original), spoken: spoken)
             let words = CommandLanguage.normalize(CommandParser.canonical(cleaned))
             guard let syntax = commandSyntax(words), match(ambiguous, in: syntax) == nil else { return ask }
-            if vagueReference.match(words) != nil { return ask }
+            if vagueReference.match(words) != nil || unresolvedTarget.match(words) != nil { return ask }
             if words == "click the tab" || words == "click on the tab" || unnamed.match(words) != nil { return .clarify("Which control? Include its visible name.") }
 
             let actions: [Action]
@@ -180,7 +183,14 @@ public enum IntentRouter {
                       case .open(let app) = CommandParser.parse("open " + cleaned[range]) {
                 actions = [.open(app)]
             } else if let range = match(launch, in: cleaned) {
-                let destination = String(cleaned[range.upperBound...])
+                var destination = String(cleaned[range.upperBound...])
+                if destination.lowercased().hasSuffix(" now") {
+                    let name = String(destination.dropLast(4))
+                    guard ["safari", "chrome", "opera air", "google chrome", "textedit", "text edit",
+                           "notes", "finder", "calendar", "maps", "mail", "spotify", "x", "linkedin",
+                           "github", "reddit", "youtube", "instagram"].contains(name.lowercased()) else { return ask }
+                    destination = name
+                }
                 let spokenName = CommandLanguage.normalize(CommandParser.canonical(destination))
                 if ["link", "button", "field", "that", "it", "app", "application"].contains(spokenName) { return ask }
                 if spokenName.hasSuffix(" in this tab") || spokenName.hasSuffix(" in the current tab") {

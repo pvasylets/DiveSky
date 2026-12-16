@@ -387,3 +387,12 @@ import Testing
         guard case .clarify = IntentRouter.route(phrase) else { Issue.record("Guessed reference"); continue }
     }
 }
+
+@Test func pageSearchAndUnresolvedTargetsStayScoped() {
+    #expect(IntentRouter.route("Search this page for delivery dates") == .direct([.navigate(.find), .type("delivery dates")]))
+    #expect(IntentRouter.route("Open another tab") == .direct([.shortcut(.newTab)]))
+    #expect(IntentRouter.route("Open up TextEdit now.") == .direct([.open("TextEdit")]))
+    for phrase in ["Click whichever one looks right", "Open the other tab", "Click the one at the top"] {
+        guard case .clarify = IntentRouter.route(phrase) else { Issue.record("Guessed destination"); continue }
+    }
+}
