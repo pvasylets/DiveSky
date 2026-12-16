@@ -59,6 +59,17 @@ enum TextFocus {
         roles.contains(role) && subrole != "AXSecureTextField"
     }
 
+    static func isPageFind(role: String, subrole: String?, labels: [String]) -> Bool {
+        guard allowsTyping(role: role, subrole: subrole), role != "AXComboBox" else { return false }
+        let allowed: Set<String> = [
+            "find", "find in page", "find on page", "find on this page", "find in this page",
+            "найти", "найти на странице", "знайти", "знайти на сторінці", "znajdź", "znajdź na stronie"
+        ]
+        let names = labels.map { $0.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: " .…:")) }
+            .filter { !$0.isEmpty }
+        return !names.isEmpty && names.allSatisfy(allowed.contains)
+    }
+
     static func isSearch(role: String, subrole: String?, label: String) -> Bool {
         guard allowsTyping(role: role, subrole: subrole) else { return false }
         guard !EditorPolicy.isLocation(label) else { return false }
@@ -179,6 +190,10 @@ actor Desktop {
     /// Require a complete path to the browser window outside all web areas.
     private func requireBrowserChrome(_ field: AXUIElement) throws {
         guard let window = pinned?.element else { throw DesktopError.window }
+        let attributes = [kAXTitleAttribute, kAXDescriptionAttribute, kAXPlaceholderValueAttribute]
+        guard let role: String = read(field, kAXRoleAttribute),
+              TextFocus.isPageFind(role: role, subrole: read(field, kAXSubroleAttribute),
+                                   labels: attributes.compactMap { read(field, $0) }) else { throw DesktopError.stale }
         var node: AXUIElement? = field
         for _ in 0..<64 {
             try Task.checkCancellation()

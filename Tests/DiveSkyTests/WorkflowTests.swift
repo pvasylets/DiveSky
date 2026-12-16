@@ -396,3 +396,21 @@ import Testing
         guard case .clarify = IntentRouter.route(phrase) else { Issue.record("Guessed destination"); continue }
     }
 }
+
+@Test func browserFindNeedsSpecificConsistentLabels() {
+    #expect(TextFocus.isPageFind(role: "AXTextField", subrole: nil, labels: ["Find", "Find in page…"]))
+    for labels in [[], ["Search tabs"], ["Search Google or type a URL"], ["Find", "Address bar"], ["Search"]] {
+        #expect(!TextFocus.isPageFind(role: "AXSearchField", subrole: nil, labels: labels))
+    }
+    #expect(!TextFocus.isPageFind(role: "AXComboBox", subrole: nil, labels: ["Find"]))
+    #expect(!TextFocus.isPageFind(role: "AXTextField", subrole: "AXSecureTextField", labels: ["Find"]))
+}
+
+@Test func incompleteReferencesDoNotBecomeLiteralTargets() {
+    for phrase in ["Click the other result", "Open the one I meant", "Press one of those",
+                   "Go to the same one as before"] {
+        guard case .clarify = IntentRouter.route(phrase, spoken: true) else { Issue.record("Guessed destination"); continue }
+    }
+    #expect(IntentRouter.route("Launch Finder for me, thanks.") == .direct([.open("Finder")]))
+    #expect(IntentRouter.route("Zoom in a little bit, please.") == .direct([.shortcut(.zoomIn)]))
+}
