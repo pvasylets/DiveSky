@@ -97,7 +97,8 @@ public struct SpeechActivity: Sendable {
         let previous = floor ?? min(power, Self.maximumFloor)
         let rate = Float(min(1, seconds / (power < previous ? 0.045 : 1.8)))
         let estimate = previous + rate * (min(power, Self.maximumFloor) - previous)
-        let threshold = max(Self.minimumPower, 2.4 * estimate)
+        // Use hysteresis only after onset to retain softer speech in noise.
+        let threshold = max(Self.minimumPower, (heardSpeech ? 1.65 : 2.4) * estimate)
         if power >= threshold {
             if now - lastSound > .milliseconds(140) { voicedSeconds = 0 }
             lastSound = now

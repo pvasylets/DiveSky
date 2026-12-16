@@ -5,7 +5,6 @@ on:
     paths:
       - .github/workflows/diagnostics.yml
       - Sources/DiveSkyCore/VoiceTurn.swift
-      - Sources/DiveSkyCore/SpatialQuery.swift
       - Tests/Speech/**
       - Tests/DiveSkyTests/SpeechTimingTests.swift
 permissions:
@@ -40,6 +39,7 @@ jobs:
           .build/speech/commands .build/speech/timing.tsv .build/speech/timing-noise.tsv
           python3 Tests/Speech/timing.py
   console:
+    if: startsWith(github.event.head_commit.message, 'Run isolated console soak')
     runs-on: macos-26
     timeout-minutes: 140
     steps:

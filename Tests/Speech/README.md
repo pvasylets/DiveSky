@@ -66,3 +66,22 @@ keyboard delay or the time a frame reaches the display. The model check
 requires an installed local Ollama model and times 20 complete proposals
 after the initial request. The two-hour check runs an isolated console
 with no target. Report live app trials separately.
+
+## Portable activity diagnostic
+
+After generating the read speech fixtures, run from the repository root.
+
+```sh
+swiftc Sources/DiveSkyCore/*.swift Tests/Speech/VAD/main.swift -o .build/vad
+python3 Tests/Speech/VAD/power.py | .build/vad
+```
+
+This replays 32 ms powers on a virtual clock with no partial transcript.
+A cut means the detector closed before the last clean block above 0.000064
+mean square. This proxy includes pauses inside long readings and can include
+non-speech sounds. Report command and dictation modes separately. The p95
+covers completed endpoints only. This cannot measure WER or real-time latency.
+
+On the feature branch the diagnostics workflow runs on changes to speech
+fixtures, VoiceTurn or the workflow. To opt in to a two-hour isolated run on
+such a push, start the head commit subject with `Run isolated console soak`.
