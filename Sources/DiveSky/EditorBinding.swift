@@ -35,13 +35,10 @@ extension Desktop {
                 let name = entry(for: field, id: 1)?.control.name ?? ""
                 let placeholder: String = read(field, kAXPlaceholderValueAttribute) ?? ""
                 let recognized = EditorPolicy.composer(name) || EditorPolicy.composer(placeholder)
-                if composer && !recognized {
-                    try await Task.sleep(for: .milliseconds(90))
-                    continue
-                }
-                if !TextFocus.isSearch(role: role, subrole: read(field, kAXSubroleAttribute), label: name),
+                if !composer || recognized,
+                   !TextFocus.isSearch(role: role, subrole: read(field, kAXSubroleAttribute), label: name),
                    !EditorPolicy.isLocation(name), !EditorPolicy.isLocation(placeholder) {
-                    if composer { try requirePageField(field, target: target) }
+                    let page = try requirePageField(field, target: target)
                     let id = UUID()
                     guard let value: String = read(field, kAXValueAttribute) else {
                         throw DesktopError.unsupported("The editor could not confirm its contents. No text was inserted.")
@@ -50,9 +47,8 @@ extension Desktop {
                         throw DesktopError.unsupported("This editor contains text. Focus an empty composer or start dictation explicitly.")
                     }
                     try verifyInsertionTarget(field, target: target)
-                    pinned = window
                     editor = Editor(id: id, window: window, field: field, fingerprint: value.hashValue,
-                                    caret: try insertionCaret(field, value: value))
+                                    caret: try insertionCaret(field, value: value), page: page)
                     return id
                 }
             }
@@ -63,6 +59,8 @@ extension Desktop {
                 try input.check()
                 try requireForeground(target)
                 guard identity(target) == window else { continue }
+                try requirePageField(field, target: target)
+                try input.check()
                 focusRequested = true
                 _ = AXUIElementSetAttributeValue(field, kAXFocusedAttribute as CFString, kCFBooleanTrue)
             }
@@ -111,6 +109,8 @@ extension Desktop {
         else { throw DesktopError.stale }
         self.editor = nil
         pinned = editor.window
+        committedPage = editor.page
+        try requirePageField(editor.field, target: target)
         try await perform(.type(text), control: nil, on: target, revalidateFocus: false, inputGuard: input, reviewedEditor: editor)
         let deadline = ContinuousClock.now + .milliseconds(900)
         repeat {
@@ -119,6 +119,7 @@ extension Desktop {
             try requireForeground(target)
             guard sameWindow(editor.field, readElement(app, kAXFocusedUIElementAttribute)),
                   identity(target) == editor.window else { throw DesktopError.stale }
+            try requirePageField(editor.field, target: target)
             if let after: String = read(editor.field, kAXValueAttribute),
                after == expected && after != value { return }
         } while .now < deadline

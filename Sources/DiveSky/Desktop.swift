@@ -105,12 +105,18 @@ actor Desktop {
         let entries: [Entry]
     }
 
+    struct Page {
+        let element: AXUIElement
+        let url: URL
+    }
+
     struct Editor {
         let id: UUID
         let window: Window
         let field: AXUIElement
         let fingerprint: Int
         let caret: Int?
+        let page: Page?
     }
     var editor: Editor?
 
@@ -124,7 +130,7 @@ actor Desktop {
 
     typealias Window = WindowIdentity<AXUIElement>
     private var scrollDocument: (element: AXUIElement, url: URL)?
-    var committedPage: (element: AXUIElement, url: URL)?
+    var committedPage: Page?
     var pinned: Window? {
         didSet {
             scrollDocument = nil
@@ -409,6 +415,11 @@ actor Desktop {
                     try inputGuard.check()
                     try requireForeground(target)
                     try validateWindow(target)
+                    if let page = committedPage {
+                        guard let current: URL = read(page.element, kAXURLAttribute), current == page.url else {
+                            throw DesktopError.stale
+                        }
+                    }
                     guard sameWindow(field, readElement(app, kAXFocusedUIElementAttribute)),
                           let currentRole: String = read(field, kAXRoleAttribute),
                           TextFocus.allowsTyping(role: currentRole, subrole: read(field, kAXSubroleAttribute)) else {

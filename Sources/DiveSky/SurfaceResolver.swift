@@ -36,8 +36,9 @@ extension Desktop {
         return nil
     }
 
-    func requirePageField(_ field: AXUIElement, target: DesktopApp) throws {
-        guard AppLauncher.browsers.contains(target.bundle) else { return }
+    @discardableResult
+    func requirePageField(_ field: AXUIElement, target: DesktopApp) throws -> Page? {
+        guard AppLauncher.browsers.contains(target.bundle) else { return nil }
         guard let window = pinned?.element, let page = pageAncestor(of: field, in: window, outermost: false),
               let url: URL = read(page, kAXURLAttribute), url.scheme == "https",
               let root = documentRoot(in: window, app: AXUIElementCreateApplication(target.id)),
@@ -45,6 +46,7 @@ extension Desktop {
         if let committedPage {
             guard committedPage.element == page, committedPage.url == url else { throw DesktopError.stale }
         }
+        return Page(element: page, url: url)
     }
 
     func waitForDestination(_ destination: URL, in app: DesktopApp, input: InputGuard) async throws {
@@ -62,7 +64,7 @@ extension Desktop {
                    let url: URL = read(root, kAXURLAttribute),
                    SiteNavigation.arrived(at: url, for: destination) {
                     try validateWindow(app)
-                    committedPage = (root, url)
+                    committedPage = Page(element: root, url: url)
                     return
                 }
             } catch DesktopError.stale {
