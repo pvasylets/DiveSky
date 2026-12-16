@@ -18,6 +18,8 @@ public enum IntentRouter {
     private static let launch = expression(#"^(?:open(?: up)?|launch|start|show(?: me)?|bring up|take me to|switch to|go to|открой(?:-ка)?|открыть|покажи(?:-ка)?|показать|запусти|запустить|перейди (?:в|на)|переключись на|посмотреть)(?:\s+(?:my|the|мне|мой))?\s+"#)
     private static let unnamed = WholePhrase(#"(?:click|tap|нажми|кликни)(?: on| на)?(?: the)? (?:link|button|field|кнопку|ссылку|поле|это|it|that|there)"#)
     private static let typing = expression(#"^(?:type|напечатай|введи|вставь текст)\s+"#)
+    private static let pageQuery = expression(#"^(?:find (?:on (?:this|the) page|in this window)|найди (?:на (?:этой )?странице|в (?:этом )?окне))\s*[:：]?\s+"#)
+    private static let pageSuffix = expression(#"^find\s+(.+)\s+on (?:the|this) page$"#)
     private static let ask = Route.clarify("Please specify one unambiguous action and its target.")
 
     /// Composition requests supply a brief. They never authorize a click,
@@ -48,6 +50,11 @@ public enum IntentRouter {
                 let text = String(input[range.upperBound...])
                 guard !text.isEmpty else { return ask }
                 result.append(.type(text))
+                break
+            }
+            if let query = searchText(input) {
+                guard !query.isEmpty else { return ask }
+                result += [.navigate(.find), .type(query)]
                 break
             }
             let boundary = match(separator, in: input)
@@ -110,6 +117,24 @@ public enum IntentRouter {
             return .clarify("Open the site first. Check the loaded tab before the next command.")
         }
         return .direct(result)
+    }
+
+    /// Searches stop at insertion. Never interpret part of a search term
+    /// as a click or as permission to submit a form.
+    private static func searchText(_ input: String) -> String? {
+        let term: String
+        if let range = match(pageQuery, in: input) {
+            term = String(input[range.upperBound...])
+        } else if let result = pageSuffix.firstMatch(in: input, range: NSRange(input.startIndex..., in: input)),
+                  let range = Range(result.range(at: 1), in: input) {
+            term = String(input[range])
+        } else { return nil }
+        if (term.hasPrefix("«") && term.hasSuffix("»")) ||
+            (term.hasPrefix("“") && term.hasSuffix("”")) ||
+            (term.hasPrefix("\"") && term.hasSuffix("\"")) {
+            return String(term.dropFirst().dropLast())
+        }
+        return term
     }
 
     private static func reference(_ words: String) -> Bool? {

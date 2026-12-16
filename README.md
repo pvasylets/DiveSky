@@ -38,6 +38,7 @@ Type these phrases first. In a voice session, add “Computer” or “Комп�
 | “Open release v0.1.1 for DiveSky” | Opens a specific GitHub release. Try “Show releases for owner/repo” for other projects. |
 | “Покажи следующую неделю” · “Back to today” | Uses Calendar’s week view and date shortcuts. |
 | “Scroll down a bit” · “А теперь обратно” | Scrolls a page and reverses the direction on the same target. |
+| “Find DiveSky on this page” · “Найди в окне DiveSky” | Opens Find and inserts the literal term only after verifying a change to a search field. No Return key is sent. |
 | “Open Spotify then search” | Requests quick search. If DiveSky cannot confirm focus, it stops before the next step. |
 | “Show controls” · “Click the button Continue” | Matches an enabled control by name and optional role (button, link or field). A partial label requires review. |
 | “Прочитай экран” · “Click text Continue” | Runs local OCR. Clicking requires one complete matching text region. |

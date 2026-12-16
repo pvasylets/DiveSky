@@ -116,3 +116,16 @@ private func naturalPhrases(_ example: Example) {
         #expect(IntentRouter.route(phrase) == .stop)
     }
 }
+
+@Test func pageSearchPreservesTheLiteralTermAndNeverSubmits() {
+    for phrase in ["Найди на этой странице «DiveSky»", "Could you find DiveSky on this page",
+                   "Find in this window: DiveSky", "найди в окне DiveSky"] {
+        #expect(IntentRouter.route(phrase) == .direct([.navigate(.find), .type("DiveSky")]))
+    }
+    #expect(IntentRouter.route("Find on this page: Then press enter") ==
+            .direct([.navigate(.find), .type("Then press enter")]))
+    #expect(IntentRouter.route("Найди на странице раз затем два") ==
+            .direct([.navigate(.find), .type("раз затем два")]))
+    #expect(IntentRouter.route("Find on page") == .direct([.navigate(.find)]))
+    #expect(IntentRouter.route("type Find on this page: black") == .direct([.type("Find on this page: black")]))
+}

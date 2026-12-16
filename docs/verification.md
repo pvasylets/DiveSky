@@ -26,6 +26,8 @@ At revision `1985a41`, all 36 tests passed with optional Ollama checks enabled. 
 
 A later disposable-window check used a button and search field with the same label. The unqualified request stopped. An explicit button request clicked once. The Find shortcut followed by text placed the text in the search field only. Changing the window title during a click prevented the next insertion, and a fresh command succeeded.
 
+In Opera Air, a page search on a public GitHub release put the requested term in the Find bar. In the disposable editor, requesting a second search while the same field stayed focused left the original term intact. The command stopped because there was no focus change.
+
 After compiling the phrase rules once in `271f475`, the same 1,000-command benchmark measured a routing median of 0.026 ms and p95 of 0.038 ms. This includes neither model inference nor app response.
 
 ## Earlier preview

@@ -92,6 +92,7 @@ actor Desktop {
     private typealias Window = WindowIdentity<AXUIElement>
     private var pinned: Window?
     private var searchField: AXUIElement?
+    private var focusBeforeSearch: AXUIElement?
 
     private func identity(_ target: DesktopApp) -> Window? {
         let app = AXUIElementCreateApplication(target.id)
@@ -105,6 +106,7 @@ actor Desktop {
     func pin(_ target: DesktopApp, expectingNewDocument: Bool = false) async throws {
         try checkPermission(target)
         searchField = nil
+        focusBeforeSearch = nil
         let deadline = ContinuousClock.now + .seconds(1)
         repeat {
             try Task.checkCancellation()
@@ -277,6 +279,10 @@ actor Desktop {
             }
         case .navigate(let navigation):
             let (code, flags) = try navigation.shortcut(in: target.bundle)
+            if navigation == .find || navigation == .musicSearch {
+                focusBeforeSearch = readElement(app, kAXFocusedUIElementAttribute)
+                searchField = nil
+            }
             try inputGuard.check()
             try sendKey(code, flags: flags, pid: target.id)
         case .key(let key):
@@ -290,7 +296,7 @@ actor Desktop {
         }
     }
 
-    /// Never read field contents. A generic editable role alone cannot
+    /// Require a focus transition. Never read field contents. A generic editable role alone cannot
     /// establish that the intended search field received focus.
     func searchFocused(_ target: DesktopApp, inputGuard: InputGuard) async throws -> Bool {
         let app = AXUIElementCreateApplication(target.id)
@@ -306,6 +312,7 @@ actor Desktop {
             try requireForeground(target)
             try validateWindow(target)
             if let field = readElement(app, kAXFocusedUIElementAttribute),
+               !sameWindow(focusBeforeSearch, field),
                let role: String = read(field, kAXRoleAttribute), TextFocus.roles.contains(role) {
                 let attributes = [kAXTitleAttribute, kAXDescriptionAttribute, kAXPlaceholderValueAttribute]
                 let labels: [String] = attributes.compactMap { read(field, $0) }
