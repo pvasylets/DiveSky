@@ -2,7 +2,7 @@ name: macOS checks
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/english-voice-workflows]
   pull_request:
 
 permissions:
@@ -36,3 +36,5 @@ jobs:
           codesign --verify --strict dist/DiveSky.app
       - name: Build the disposable practice window
         run: ./script/practice.sh --build-only
+      - name: Measure offscreen feedback and interruption
+        run: DIVESKY_TIME_UI=1 swift test --filter timeThinkingAndInterruption
