@@ -69,6 +69,9 @@ enum WindowReader {
             let labels = matches.map(\.name).joined(separator: ", ")
             throw DesktopError.unsupported("More than one text region matched: \(labels). Use the full label.")
         }
+        guard ControlMatcher.normalize(text) == ControlMatcher.normalize(hit.name) else {
+            throw DesktopError.unsupported("Only part of the text matched. Use the complete visible label.")
+        }
         let rect = blocks[hit.id - 1].box
         let x = Int(rect.midX * 1000)
         let y = Int((1 - rect.midY) * 1000)

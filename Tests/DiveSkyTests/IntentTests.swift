@@ -95,3 +95,13 @@ private func naturalPhrases(_ example: Example) {
     #expect(!AppLauncher.canActivate(foreground: 1, origin: nil, console: 1, target: 2))
     #expect(AppLauncher.canActivate(foreground: 2, origin: nil, console: 1, target: 2))
 }
+
+@Test func composingAndDictatingUseSeparatePaths() {
+    for request in ["Draft a reply. Do not send.", "Could you write a short note?",
+                    "Напиши приветствие, но не отправляй", "Составь письмо, затем нажми Enter"] {
+        #expect(IntentRouter.isDraft(request))
+        #expect(IntentRouter.route(request) == .plan)
+    }
+    #expect(!IntentRouter.isDraft("type Write a short note"))
+    #expect(IntentRouter.route("type Write a short note") == .direct([.type("Write a short note")]))
+}

@@ -52,6 +52,21 @@ struct WindowIdentity<Element: Equatable>: Equatable {
     let document: String?
 }
 
+enum TextFocus {
+    static let roles: Set<String> = ["AXTextField", "AXTextArea", "AXComboBox", "AXSearchField"]
+
+    static func allowsTyping(role: String, subrole: String?) -> Bool {
+        roles.contains(role) && subrole != "AXSecureTextField"
+    }
+
+    static func isSearch(role: String, subrole: String?, label: String) -> Bool {
+        guard allowsTyping(role: role, subrole: subrole) else { return false }
+        if role == "AXSearchField" || subrole == "AXSearchField" { return true }
+        let text = label.lowercased()
+        return ["search", "find", "поиск", "знайти", "пошук", "szukaj", "найти"].contains(where: text.contains)
+    }
+}
+
 actor Desktop {
     private struct Entry {
         let control: Control
@@ -68,7 +83,6 @@ actor Desktop {
 
     private var observation: Observation?
     private let system = AXUIElementCreateSystemWide()
-    private let textRoles: Set<String> = ["AXTextField", "AXTextArea", "AXComboBox", "AXSearchField"]
     private let controlRoles: Set<String> = [
         "AXButton", "AXPopUpButton", "AXMenuButton", "AXMenuItem", "AXMenuBarItem",
         "AXCheckBox", "AXRadioButton", "AXLink", "AXTab", "AXDisclosureTriangle",
@@ -222,8 +236,7 @@ actor Desktop {
         case .type(let text):
             guard let field = readElement(app, kAXFocusedUIElementAttribute),
                   let role: String = read(field, kAXRoleAttribute),
-                  textRoles.contains(role),
-                  (read(field, kAXSubroleAttribute) as String?) != "AXSecureTextField" else { throw DesktopError.focus }
+                  TextFocus.allowsTyping(role: role, subrole: read(field, kAXSubroleAttribute)) else { throw DesktopError.focus }
             var settable = DarwinBoolean(false)
             let attribute = kAXSelectedTextAttribute as CFString
             try inputGuard.check()
@@ -271,6 +284,33 @@ actor Desktop {
         }
     }
 
+    /// Never read field contents. A generic editable role alone cannot
+    /// establish that the intended search field received focus.
+    func searchFocused(_ target: DesktopApp, inputGuard: InputGuard) async throws -> Bool {
+        let app = AXUIElementCreateApplication(target.id)
+        // Some web-backed apps expose the focused field only while
+        // assistive technology is actively requesting their accessibility tree.
+        let manual = "AXManualAccessibility" as CFString
+        let wasDisabled = (read(app, manual as String) as Bool?) == false
+        let enabled = wasDisabled && AXUIElementSetAttributeValue(app, manual, kCFBooleanTrue) == .success
+        defer { if enabled { AXUIElementSetAttributeValue(app, manual, kCFBooleanFalse) } }
+        let deadline = ContinuousClock.now + .milliseconds(800)
+        repeat {
+            try inputGuard.check()
+            try requireForeground(target)
+            try validateWindow(target)
+            if let field = readElement(app, kAXFocusedUIElementAttribute),
+               let role: String = read(field, kAXRoleAttribute), TextFocus.roles.contains(role) {
+                let attributes = [kAXTitleAttribute, kAXDescriptionAttribute, kAXPlaceholderValueAttribute]
+                let labels: [String] = attributes.compactMap { read(field, $0) }
+                if TextFocus.isSearch(role: role, subrole: read(field, kAXSubroleAttribute),
+                                      label: labels.joined(separator: " ")) { return true }
+            }
+            try await Task.sleep(for: .milliseconds(40))
+        } while ContinuousClock.now < deadline
+        return false
+    }
+
     private func checkPermission(_ target: DesktopApp) throws {
         guard AXIsProcessTrusted() else { throw DesktopError.permission }
         guard let app = NSRunningApplication(processIdentifier: target.id),
@@ -307,9 +347,9 @@ actor Desktop {
         AXUIElementCopyActionNames(element, &supported)
         let names = supported as? [String] ?? []
         let press = [kAXPressAction, kAXPickAction, kAXShowMenuAction].first { names.contains($0) }
-        guard press != nil || textRoles.contains(role) else { return nil }
+        guard press != nil || TextFocus.roles.contains(role) else { return nil }
         let name = values[2...4].compactMap { $0 as? String }.first(where: { !$0.isEmpty })
-            ?? (textRoles.contains(role) ? "Text field" : "")
+            ?? (TextFocus.roles.contains(role) ? "Text field" : "")
         guard !name.isEmpty else { return nil }
         return Entry(control: Control(id: id, role: role, name: String(name.prefix(160)),
                                       enabled: values[5] as? Bool ?? true),

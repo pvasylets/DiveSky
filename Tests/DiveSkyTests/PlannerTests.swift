@@ -48,3 +48,37 @@ func localPlannerReadsSyntheticImage() async throws {
         return
     }
 }
+
+@MainActor
+@Test(.enabled(if: ProcessInfo.processInfo.environment["DIVESKY_TEXT_MODEL"] != nil))
+func localPlannerDraftsIntoASyntheticEditor() async throws {
+    let model = try #require(ProcessInfo.processInfo.environment["DIVESKY_TEXT_MODEL"])
+    let step = try await LocalPlanner().next(
+        goal: "Draft one short English sentence inviting the team to a hike and insert it here. Do not send.",
+        app: "Scratchpad", controls: [Control(id: 1, role: "AXTextArea", name: "Draft editor")],
+        steps: [], backend: .ollama, ollamaModel: model, image: nil)
+    guard case .action(.type(let text)) = step else {
+        Issue.record("Expected an insertion proposal for review.")
+        return
+    }
+    #expect(text.lowercased().contains("hik"))
+    #expect(ActionReview.needsApproval(.type(text), planned: true))
+}
+
+@Test func localDraftResponsesCannotChooseActionsOrReturnTruncatedText() throws {
+    func result(_ content: String, reason: String = "stop") throws -> Data {
+        try JSONSerialization.data(withJSONObject: [
+            "done": true, "done_reason": reason, "message": ["content": content]
+        ])
+    }
+    let text = #"{"draft":"Hello there!"}"#
+    let reply = try OllamaPlanner.decode(result(text), drafting: true)
+    #expect(reply.operation == "type")
+    #expect(reply.argument == "Hello there!")
+    #expect(throws: DesktopError.self) {
+        try OllamaPlanner.decode(result(text, reason: "length"), drafting: true)
+    }
+    #expect(throws: DesktopError.self) {
+        try OllamaPlanner.decode(result(#"{"operation":"key","argument":"enter"}"#), drafting: true)
+    }
+}

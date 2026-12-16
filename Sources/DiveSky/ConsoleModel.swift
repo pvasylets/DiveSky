@@ -28,58 +28,10 @@ final class ConsoleModel {
     }
 
     var input = ""
-    var allowVision = UserDefaults.standard.bool(forKey: "allowVision") {
-        didSet { UserDefaults.standard.set(allowVision, forKey: "allowVision") }
-    }
     var locale = UserDefaults.standard.string(forKey: "speechLocale") ?? "en-US" {
         didSet { UserDefaults.standard.set(locale, forKey: "speechLocale") }
     }
-    var plannerBackend = PlannerBackend(rawValue: UserDefaults.standard.string(forKey: "planner") ?? "") ?? .apple {
-        didSet { UserDefaults.standard.set(plannerBackend.rawValue, forKey: "planner") }
-    }
-    var ollamaModel = UserDefaults.standard.string(forKey: "ollamaModel") ?? "qwen3:4b" {
-        didSet { UserDefaults.standard.set(ollamaModel, forKey: "ollamaModel") }
-    }
-    var openAIModel = "gpt-4.1-mini"
-    var anthropicModel = "claude-sonnet-4-6"
-    var openAIKey = ProcessInfo.processInfo.environment["OPENAI_API_KEY"] ?? ""
-    var anthropicKey = ProcessInfo.processInfo.environment["ANTHROPIC_API_KEY"] ?? ""
-    var shareRemoteImage = false
-    var includeFrame: Bool { plannerBackend.isRemote ? shareRemoteImage : plannerBackend == .ollama && allowVision }
-    var providerModel: String {
-        switch plannerBackend {
-        case .openAI: openAIModel
-        case .anthropic: anthropicModel
-        default: ollamaModel
-        }
-    }
-    var providerKey: String {
-        switch plannerBackend {
-        case .openAI: openAIKey
-        case .anthropic: anthropicKey
-        default: ""
-        }
-    }
-    var connectionStatus = ""
-    var checking = false
-
-    func checkConnection() {
-        let backend = plannerBackend
-        let model = providerModel
-        let key = providerKey
-        checking = true
-        connectionStatus = "Checking with a synthetic example…"
-        Task {
-            defer { checking = false }
-            do {
-                let step = try await planner.next(goal: "Click the Blue button.", app: "Color chooser",
-                    controls: [Control(id: 1, role: "AXButton", name: "Green"), Control(id: 2, role: "AXButton", name: "Blue")],
-                    steps: [], backend: backend, ollamaModel: model, image: nil, apiKey: key)
-                if case .action(.press("#2")) = step { connectionStatus = "Connected · test passed" }
-                else { connectionStatus = "Connected. The model missed the test target." }
-            } catch { connectionStatus = error.localizedDescription }
-        }
-    }
+    let settings = PlannerSettings()
 
     struct Disclosure: Identifiable {
         let id = UUID()
@@ -124,7 +76,6 @@ final class ConsoleModel {
 
     @ObservationIgnored private let desktop = Desktop()
     @ObservationIgnored private let speech = SpeechInput()
-    @ObservationIgnored private let planner = LocalPlanner()
     @ObservationIgnored private var currentRun: Task<Void, Never>?
     @ObservationIgnored private var micTask: Task<Void, Never>?
     @ObservationIgnored private var voiceTimer: Task<Void, Never>?
@@ -139,10 +90,10 @@ final class ConsoleModel {
         var direct: [Action]?
         var followUp = false
         var spokenAt: ContinuousClock.Instant?
+        var submitted: ContinuousClock.Instant = .now
     }
-    @ObservationIgnored private var approval: CheckedContinuation<Bool, Never>?
+    @ObservationIgnored private let approval = ReviewGate()
 
-    var modelAvailable: Bool { planner.available }
     var showHUD: Bool { voiceSession || busy }
 
     func refresh() {
@@ -298,6 +249,7 @@ final class ConsoleModel {
     }
 
     private func submit(_ query: String, spokenAt: ContinuousClock.Instant? = nil) {
+        let submitted = ContinuousClock.now
         let previous = recent.flatMap {
             $0.target == target && ContinuousClock.now - $0.time < .seconds(30) ? $0.step : nil
         }
@@ -309,9 +261,9 @@ final class ConsoleModel {
             currentRun?.cancel()
             respond(false)
             setStatus(message, error: true)
-        case .direct(let actions): enqueue(Queued(query: query, direct: actions, spokenAt: spokenAt))
-        case .followUp(let action): enqueue(Queued(query: query, direct: [action], followUp: true, spokenAt: spokenAt))
-        case .plan: enqueue(Queued(query: query, spokenAt: spokenAt))
+        case .direct(let actions): enqueue(Queued(query: query, direct: actions, spokenAt: spokenAt, submitted: submitted))
+        case .followUp(let action): enqueue(Queued(query: query, direct: [action], followUp: true, spokenAt: spokenAt, submitted: submitted))
+        case .plan: enqueue(Queued(query: query, spokenAt: spokenAt, submitted: submitted))
         }
     }
 
@@ -322,12 +274,11 @@ final class ConsoleModel {
         enqueue(Queued(query: "Click \(control.name)", direct: [.press("#\(control.id)")]))
     }
 
-    func respond(_ allow: Bool) {
-        let continuation = approval
-        approval = nil
+    func respond(_ allow: Bool, to requestID: UUID? = nil) {
+        if let requestID, requestID != disclosure?.id && requestID != pending?.id { return }
         pending = nil
         disclosure = nil
-        continuation?.resume(returning: allow)
+        approval.respond(allow)
     }
 
     func stop() {
@@ -385,8 +336,9 @@ final class ConsoleModel {
         let selected = target
         currentRun = Task { @MainActor in
             let clock = ContinuousClock()
-            let startTime = clock.now
+            let startTime = command.submitted
             defer {
+                respond(false)
                 elapsed = Timing.milliseconds(startTime.duration(to: clock.now))
                 busy = false
                 currentRun = nil
@@ -402,7 +354,7 @@ final class ConsoleModel {
                                             startTime: startTime, inputGuard: inputGuard)
                 } else {
                     guard let selected else { throw DesktopError.noTarget }
-                    if includeFrame {
+                    if settings.includeFrame && !IntentRouter.isDraft(command.query) {
                         try await AppLauncher.activate(selected, from: origin)
                     }
                     try await executePlan(command.query, on: selected, startTime: startTime, spokenAt: command.spokenAt)
@@ -428,7 +380,7 @@ final class ConsoleModel {
             } catch DesktopError.unsupported where selected != nil && actions.count == 1 && name.contains(" ") {
                 // Requests such as “Open the email from Lia” refer to content within the target.
                 guard let selected else { throw DesktopError.noTarget }
-                if includeFrame { try await AppLauncher.activate(selected, from: origin) }
+                if settings.includeFrame { try await AppLauncher.activate(selected, from: origin) }
                 try await executePlan(command.query, on: selected, startTime: startTime, spokenAt: command.spokenAt)
                 return
             }
@@ -453,7 +405,11 @@ final class ConsoleModel {
         let measured = measureChanges && remaining.contains(where: \.canMeasureChange)
         let initialOrigin = remaining.count == actions.count ? origin : nil
         let observation = try await workflow.run(remaining, origin: initialOrigin, followUp: command.followUp,
-                                                  measureSince: measured ? command.spokenAt ?? startTime : nil) { action, from in
+                                                  measureSince: measured ? command.spokenAt ?? startTime : nil) { confirmed in
+            let status = confirmed ? "Search field focused." : "Search shortcut sent. Focus could not be verified."
+            append("Search", status)
+            setStatus(status)
+        } dispatch: { action, from in
             try await execute(action, on: app, planned: false, inputGuard: inputGuard, activationOrigin: from)
             markFirstAction(startTime, spokenAt: command.spokenAt)
         }
@@ -483,83 +439,33 @@ final class ConsoleModel {
 
     private func executePlan(_ goal: String, on app: DesktopApp, startTime: ContinuousClock.Instant,
                              spokenAt: ContinuousClock.Instant?) async throws {
-        let backend = plannerBackend
-        guard backend != .apple || modelAvailable else {
-            throw DesktopError.unsupported("Couldn’t match a direct command. Try “show controls” or select Ollama in Settings.")
-        }
-        let model = providerModel
-        let key = providerKey
-        if backend.isRemote && key.isEmpty { throw DesktopError.unsupported("Enter an API key in Settings.") }
-        let usesImages = includeFrame
-        try await desktop.pin(app)
-        var sent: [String] = []
-        for _ in 0..<8 {
-            guard backend == plannerBackend else { throw CancellationError() }
-            try Task.checkCancellation()
-            try await desktop.validateWindow(app)
-            let snapshot = try await desktop.inspect(app)
+        let runner = PlanRunner(desktop: desktop, settings: settings)
+        let result = try await runner.run(goal: goal, app: app) { snapshot in
             controls = snapshot.controls
             setStatus("Planning the next action…")
-            let frame = usesImages && includeFrame
-                ? try await WindowReader.capture(app: app, title: snapshot.title) : nil
-            let image = frame?.jpeg
-            if frame != nil && image == nil {
-                throw DesktopError.unsupported("Could not encode the selected window. No request was sent.")
-            }
-            let observedControls = snapshot.controls
-            if backend.isRemote {
-                let labels = observedControls.filter(\.enabled).prefix(CommandParser.readOnly(goal) && frame != nil ? 0 : 72).map { "#\($0.id) \($0.role) · \($0.name)" }
-                disclosure = Disclosure(provider: backend.rawValue,
-                    contents: ([goal, app.name] + Array(sent.suffix(4)) + labels).joined(separator: "\n"),
-                    preview: frame.map { NSImage(cgImage: $0.image, size: .zero) })
-                setStatus("Review data before sending.")
-                reveal?()
-                let allowed = await withCheckedContinuation { approval = $0 }
-                guard allowed, plannerBackend == backend, image == nil || includeFrame else { throw CancellationError() }
-                try Task.checkCancellation()
-            }
-            let lastInput = InputGuard()
-            switch try await planner.next(goal: goal, app: app.name, controls: observedControls, steps: sent,
-                                          backend: backend, ollamaModel: model, image: image, apiKey: key) {
-            case .action(let action):
-                guard !CommandParser.readOnly(goal) else {
-                    throw DesktopError.unsupported("The model proposed an action for a question. No input was sent.")
-                }
-                try lastInput.check()
-                let description: String
-                if case .press(let selector) = action {
-                    description = try await desktop.resolve(selector, on: app, rescan: false).name
-                } else {
-                    description = action.label
-                }
-                guard sent.last != description else {
-                    throw DesktopError.unsupported("The planner repeated an action. Inspect the result before continuing.")
-                }
-                try await execute(action, on: app, planned: true, frame: frame, title: snapshot.title, inputGuard: lastInput)
-                markFirstAction(startTime, spokenAt: spokenAt)
-                sent.append(description)
-                if case .type = action {
-                    setStatus("Text inserted. Review it in the target app.")
-                    return
-                }
-                // Let the target publish its next UI state before taking a new observation.
-                try await Task.sleep(for: .milliseconds(90))
-            case .finished:
-                setStatus(sent.isEmpty ? "The planner proposed no actions." : "The plan ended. Review the result in \(app.name).")
-                return
-            case .answer(let text):
-                markFirstAction(startTime, spokenAt: spokenAt)
-                append("Answer", text)
-                setStatus(text)
-                if text.count > 55 { reveal?() }
-                return
-            case .question(let text):
-                setStatus(text.isEmpty ? "Try a more specific command." : text)
-                reveal?()
-                return
-            }
+        } disclose: { provider, contents, image in
+            disclosure = Disclosure(provider: provider, contents: contents, preview: image)
+            setStatus("Review data before sending.")
+            reveal?()
+            return try await approval.wait()
+        } dispatch: { action, frame, title, inputGuard in
+            try await execute(action, on: app, planned: true, frame: frame, title: title, inputGuard: inputGuard)
+            markFirstAction(startTime, spokenAt: spokenAt)
         }
-        setStatus("The plan reached eight actions. Review the result before continuing.")
+        switch result {
+        case .inserted: setStatus("Text inserted. Review it in the target app.")
+        case .finished(let count):
+            setStatus(count == 0 ? "The planner proposed no actions." : "The plan ended. Review the result in \(app.name).")
+        case .limit: setStatus("The plan reached eight actions. Review the result before continuing.")
+        case .answer(let text):
+            markFirstAction(startTime, spokenAt: spokenAt)
+            append("Answer", text)
+            setStatus(text)
+            if text.count > 55 { reveal?() }
+        case .question(let text):
+            setStatus(text.isEmpty ? "Try a more specific command." : text)
+            reveal?()
+        }
     }
 
     private func execute(_ action: Action, on app: DesktopApp, planned: Bool,
@@ -600,15 +506,22 @@ final class ConsoleModel {
             if !planned, !label.hasPrefix("#") { controls = try await desktop.inspect(app).controls }
             control = try await desktop.resolve(label, on: app, rescan: false)
         }
+        let partialMatch: Bool
+        if case .press(let label) = action, !label.hasPrefix("#"), let control {
+            partialMatch = ControlMatcher.normalize(label) != ControlMatcher.normalize(control.name)
+        } else {
+            partialMatch = false
+        }
         var guardAtDispatch = inputGuard
         var origin = activationOrigin
-        if ActionReview.needsApproval(action, planned: planned) {
+        if partialMatch || ActionReview.needsApproval(action, planned: planned) {
             let preview = frame.map { NSImage(cgImage: $0.image, size: .zero) }
             let item = Pending(action: action, control: control, target: app, preview: preview)
-            setStatus("Review the proposed action.")
+            setStatus(partialMatch ? "Only part of this label matched. Check the full name." : "Review the proposed action.")
+            try Task.checkCancellation()
             pending = item
             reveal?()
-            let allowed = await withCheckedContinuation { approval = $0 }
+            let allowed = try await approval.wait()
             guard allowed else { throw CancellationError() }
             guardAtDispatch = InputGuard()
             origin = NSWorkspace.shared.frontmostApplication?.processIdentifier
@@ -618,10 +531,10 @@ final class ConsoleModel {
         try guardAtDispatch.check()
         try await desktop.validateWindow(app)
         if case .point(let x, let y) = action {
-            guard includeFrame, let frame else { throw DesktopError.stale }
+            guard settings.includeFrame, let frame else { throw DesktopError.stale }
             try await WindowReader.click(x: x, y: y, from: frame, app: app, title: title, inputGuard: guardAtDispatch)
         } else if case .gesture(let gesture) = action {
-            guard includeFrame, let frame else { throw DesktopError.stale }
+            guard settings.includeFrame, let frame else { throw DesktopError.stale }
             try await WindowReader.perform(gesture, from: frame, app: app, title: title, inputGuard: guardAtDispatch)
         } else {
             let verifyFocus: Bool

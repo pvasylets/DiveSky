@@ -19,6 +19,14 @@ public enum IntentRouter {
     private static let typing = expression(#"^(?:type|напечатай|введи|вставь текст)\s+"#)
     private static let ask = Route.clarify("Please specify one unambiguous action and its target.")
 
+    /// Composition requests supply a brief. They never authorize a click,
+    /// key press or submission, even when the brief contains such verbs.
+    public static func isDraft(_ text: String) -> Bool {
+        let request = removing(prefix, from: text.trimmingCharacters(in: .whitespacesAndNewlines))
+        let words = CommandParser.canonical(request)
+        return ["draft ", "compose ", "write ", "напиши ", "составь ", "сочини "].contains(where: words.hasPrefix)
+    }
+
     public static func route(_ raw: String, bundle: String? = nil, previous: FollowUp? = nil,
                              spoken: Bool = false) -> Route {
         var rest = raw.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -27,6 +35,7 @@ public enum IntentRouter {
         if let moves = spoken ? CommandParser.spokenDirections(rest) : CommandParser.directions(rest) {
             return .direct(moves)
         }
+        if isDraft(rest) { return .plan }
         var activeBundle = bundle
         var result: [Action] = []
         var context = previous

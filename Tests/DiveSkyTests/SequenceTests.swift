@@ -59,3 +59,12 @@ import Testing
     #expect(BrowserScroll(.scroll(.down))?.pixels(height: 4500) == -1200)
     #expect(BrowserScroll(.navigate(.top))?.pixels(height: 800) == 30_000)
 }
+
+@Test func searchProofExcludesGenericAndProtectedFields() {
+    #expect(TextFocus.isSearch(role: "AXTextField", subrole: "AXSearchField", label: ""))
+    #expect(TextFocus.isSearch(role: "AXComboBox", subrole: nil, label: "Пошук"))
+    #expect(!TextFocus.isSearch(role: "AXTextField", subrole: nil, label: "Comment"))
+    #expect(!TextFocus.isSearch(role: "AXTextField", subrole: "AXSecureTextField", label: "Search"))
+    #expect(!TextFocus.allowsTyping(role: "AXButton", subrole: nil))
+    #expect(!TextFocus.allowsTyping(role: "AXTextField", subrole: "AXSecureTextField"))
+}

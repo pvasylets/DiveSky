@@ -36,9 +36,9 @@ struct ConsoleWindow: View {
                                 Image(nsImage: image).resizable().scaledToFit().frame(maxHeight: 180)
                             }
                             HStack {
-                                Button("Cancel") { model.respond(false) }
+                                Button("Cancel") { model.respond(false, to: request.id) }
                                 Spacer()
-                                Button("Send once") { model.respond(true) }.buttonStyle(.glassProminent).tint(accent)
+                                Button("Send once") { model.respond(true, to: request.id) }.buttonStyle(.glassProminent).tint(accent)
                             }
                         }.padding(14).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
                     }
@@ -343,9 +343,9 @@ struct ConsoleWindow: View {
                 .frame(maxHeight: 100)
             }
             HStack {
-                Button("Stop", role: .cancel) { model.respond(false) }
+                Button("Stop", role: .cancel) { model.respond(false, to: item.id) }
                 Spacer()
-                Button("Allow once") { model.respond(true) }
+                Button("Allow once") { model.respond(true, to: item.id) }
                     .buttonStyle(.glassProminent)
                     .tint(accent)
             }
@@ -355,7 +355,8 @@ struct ConsoleWindow: View {
     }
 
     private var settings: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        @Bindable var provider = model.settings
+        return VStack(alignment: .leading, spacing: 16) {
             Text("DiveSky settings").font(.title2.bold())
             LabeledContent("Accessibility") {
                 if model.trusted {
@@ -378,36 +379,36 @@ struct ConsoleWindow: View {
                 Text("Polski").tag("pl-PL")
             }
             .disabled(model.voiceSession)
-            Picker("Planner", selection: $model.plannerBackend) {
+            Picker("Planner", selection: $provider.plannerBackend) {
                 ForEach(PlannerBackend.allCases, id: \.self) { Text($0.rawValue).tag($0) }
             }
-            if model.plannerBackend == .apple {
+            if provider.plannerBackend == .apple {
                 LabeledContent("Apple Intelligence") {
-                    Text(model.modelAvailable ? "Available" : "Unavailable")
+                    Text(provider.modelAvailable ? "Available" : "Unavailable")
                         .foregroundStyle(.secondary)
                 }
-            } else if model.plannerBackend.isRemote {
-                if model.plannerBackend == .openAI {
-                    TextField("OpenAI model", text: $model.openAIModel)
-                    SecureField("OpenAI API key", text: $model.openAIKey)
+            } else if provider.plannerBackend.isRemote {
+                if provider.plannerBackend == .openAI {
+                    TextField("OpenAI model", text: $provider.openAIModel)
+                    SecureField("OpenAI API key", text: $provider.openAIKey)
                 } else {
-                    TextField("Anthropic model", text: $model.anthropicModel)
-                    SecureField("Anthropic API key", text: $model.anthropicKey)
+                    TextField("Anthropic model", text: $provider.anthropicModel)
+                    SecureField("Anthropic API key", text: $provider.anthropicKey)
                 }
-                Toggle("Offer a window image for review", isOn: $model.shareRemoteImage)
+                Toggle("Offer a window image for review", isOn: $provider.shareRemoteImage)
                 Text("Keys stay in memory until quit. Review every outgoing observation. A connection test sends only a sample task and may incur API charges.")
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             } else {
-                TextField("Downloaded Ollama model", text: $model.ollamaModel)
+                TextField("Downloaded Ollama model", text: $provider.ollamaModel)
                     .help("DiveSky contacts the Ollama server on 127.0.0.1")
-                Toggle("Include window images", isOn: $model.allowVision)
+                Toggle("Include window images", isOn: $provider.allowVision)
                     .help("Requires Screen Recording access and an Ollama vision model")
             }
-            if model.plannerBackend != .apple {
+            if provider.plannerBackend != .apple {
                 HStack {
-                    Button("Test connection", action: model.checkConnection)
-                        .disabled(model.checking || (model.plannerBackend.isRemote && model.providerKey.isEmpty))
-                    Text(model.connectionStatus).font(.caption).lineLimit(3)
+                    Button("Test connection", action: provider.checkConnection)
+                        .disabled(provider.checking || (provider.plannerBackend.isRemote && provider.providerKey.isEmpty))
+                    Text(provider.connectionStatus).font(.caption).lineLimit(3)
                 }
             }
             if hotKey.registered {
@@ -424,10 +425,6 @@ struct ConsoleWindow: View {
         }
         .padding(24)
         .frame(width: 430)
-        .onChange(of: model.plannerBackend) { _, _ in
-            model.connectionStatus = ""
-            model.shareRemoteImage = false
-        }
     }
 
     private func connect() {

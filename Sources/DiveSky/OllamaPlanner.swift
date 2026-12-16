@@ -37,27 +37,30 @@ enum OllamaPlanner {
         return URLSession(configuration: config, delegate: NoRedirect(), delegateQueue: nil)
     }()
 
-    static func propose(model: String, instructions: String, input: String, image: String?) async throws -> PlannerReply {
+    static func propose(model: String, instructions: String, input: String, image: String?, drafting: Bool = false) async throws -> PlannerReply {
         let name = model.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty, name.count <= 120, !name.lowercased().contains("cloud"),
               name.range(of: #"^[a-zA-Z0-9._:/-]+$"#, options: .regularExpression) != nil else {
             throw DesktopError.unsupported("Enter the name of a downloaded Ollama model.")
         }
         var task: [String: Any] = ["role": "user", "content": input]
-        if let image { task["images"] = [image] }
-        let schema = PlannerReply.schema(vision: image != nil)
-        let prompt: [String: Any] = [
+        if let image, !drafting { task["images"] = [image] }
+        let schema: [String: Any] = drafting ? [
+            "type": "object", "required": ["draft"], "additionalProperties": false,
+            "properties": ["draft": ["type": "string"]],
+        ] : PlannerReply.schema(vision: image != nil)
+        var prompt: [String: Any] = [
             "model": name,
             "messages": [
                 ["role": "system", "content": instructions],
                 task,
             ],
             "stream": false,
-            "think": false,
             "format": schema,
             "keep_alive": "5m",
-            "options": ["temperature": 0, "num_predict": 1024, "num_ctx": 8192],
+            "options": ["temperature": drafting ? 0.3 : 0.0, "num_predict": drafting ? 1536 : 1024, "num_ctx": 8192],
         ]
+        if !drafting { prompt["think"] = false }
         var request = URLRequest(url: URL(string: "http://127.0.0.1:11434/api/chat")!)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -74,16 +77,35 @@ enum OllamaPlanner {
         guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
             throw DesktopError.unsupported("Ollama did not complete the request. Check that the selected model is downloaded.")
         }
+        return try decode(data, drafting: drafting)
+    }
+
+    static func decode(_ data: Data, drafting: Bool) throws -> PlannerReply {
+        let incomplete = DesktopError.unsupported("Ollama returned an incomplete response. Try a shorter request.")
         guard let payload = try? JSONDecoder().decode(Response.self, from: data),
-              payload.done,
-              let reply = try? JSONDecoder().decode(PlannerReply.self, from: Data(payload.message.content.utf8)) else {
-            throw DesktopError.unsupported("Ollama returned an incomplete action. Try a more specific command.")
+              payload.done, payload.doneReason == nil || payload.doneReason == "stop" else { throw incomplete }
+        let content = Data(payload.message.content.utf8)
+        if drafting {
+            guard let draft = try? JSONDecoder().decode(Draft.self, from: content),
+                  !draft.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                  draft.draft.count <= 4000 else { throw incomplete }
+            return PlannerReply(operation: "type", argument: draft.draft)
         }
+        guard let reply = try? JSONDecoder().decode(PlannerReply.self, from: content) else { throw incomplete }
         return reply
+    }
+
+    private struct Draft: Decodable {
+        let draft: String
     }
 
     private struct Response: Decodable {
         let done: Bool
+        let doneReason: String?
+        enum CodingKeys: String, CodingKey {
+            case done, message
+            case doneReason = "done_reason"
+        }
         let message: Message
 
         struct Message: Decodable {
