@@ -66,7 +66,12 @@ enum WindowReader {
     /// through the same review path as a model-suggested point.
     static func locate(text: String, app: DesktopApp, title: String?) async throws -> TextHit {
         let frame = try await capture(app: app, title: title)
+        return try await locate(text: text, in: frame, title: title)
+    }
+
+    static func locate(text: String, in frame: Frame, title: String?) async throws -> TextHit {
         let blocks = try await recognize(frame.image)
+        try Task.checkCancellation()
         let candidates = blocks.enumerated().map {
             Control(id: $0.offset + 1, role: "Recognized text", name: $0.element.text)
         }
