@@ -18,6 +18,8 @@ Try **Settings → Direct commands only**. Type a request, check the selected ap
 | Click Save or Cancel | Ask for one target |
 | Summarize the document | Request a planner, or stop when direct commands only is enabled |
 
+A trailing role also works, as in `Click the "Review draft" button`. To choose a native app explicitly, include “app” after its name. For instance “Open the GitHub app” looks for an installed application, while “Open GitHub” opens the website.
+
 ## Inside the router
 
 1. **Keep the original input.** Stop, direction sequences, drafting requests and questions have distinct paths. Dictation and search preserve the remaining payload. Spoken repairs apply to known destinations and narrow movement contexts. There is no global spell check on the user's text.

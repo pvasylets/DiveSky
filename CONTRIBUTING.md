@@ -44,6 +44,8 @@ swift run -c release divesky-bench --language
 
 These checks work without provider accounts. For the optional model checks, use downloaded weights on a local Ollama server and set the variables in the [README](README.md#verify-and-contribute). Run those tests serially with `swift test --no-parallel` when comparing timing.
 
+For an independent text check, read the [optional external evaluation](Tests/External/README.md) before downloading any data. Its source fixtures remain outside the app and CI.
+
 For a UI change, check both console sizes with **⌥⌘1** and **⌥⌘2**. For a new action, verify the state of the receiving app. Try moving focus or pressing Stop before dispatch. Include the exact command, macOS version, target app, expected result and actual result in the pull request. Keep account data, keys, private screens and locally signed binaries out of the repository.
 
 For performance reports, label the start and end of the measurement. Separate parse time, input dispatch, pixel changes and confirmed task completion. See [verification](docs/verification.md) for examples.

@@ -1,5 +1,24 @@
 # Verification
 
+## Transfer to external instructions
+
+The [optional cross-domain evaluation](../Tests/External/README.md) compares the v0.2.0 router and subsequent changes on the same human-authored steps. The first held-out run matched 1,013 of 1,048 expected decisions, with 9 incorrect direct results and 26 abstentions. Application launches account for 684 cases. This is a narrow transfer check with only 43 distinct masked forms.
+
+## Field focus after v0.2.0
+
+A typed Practice check exposed an important difference between finding a field and actually focusing it. The previous build reported success for Search while the draft editor still received input. The updated build sets and checks Accessibility focus before reporting success. A pending field request protects the next insertion, cut or paste in that process for up to 30 seconds.
+
+To reproduce, reset Practice, open it with “Open the Practice app” and submit each command separately.
+
+| Command | Observed outcome |
+| --- | --- |
+| Click on the “Search” text box. | Focus moved from Draft editor to Search. |
+| type SearchValue | Only Search contained SearchValue. |
+| Focus the field named Missing | No matching control. |
+| type WrongValue | Blocked. Neither field changed. |
+| Focus the field named Draft editor | Focus moved to the draft. |
+| type DraftValue | The draft contained DraftValue. Search still contained SearchValue. |
+
 ## Local language checks
 
 Run `swift run -c release divesky-bench --language` from the checkout. The command evaluates the router without launching apps or contacting a model. CI checks the expected route for each case. The results below come from the same fixtures applied to both router versions.
