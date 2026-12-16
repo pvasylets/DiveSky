@@ -112,28 +112,16 @@ extension Desktop {
         return nil
     }
 
-    /// Larger than the menu inspector because web controls often live under
-    /// several nested groups. Keep matching and AX object identity together.
-    /// Review each press independently, including links with known destinations.
-    /// Consent applies only to this control, URL and window.
-    func activateSurface(_ intent: SurfaceIntent, on target: DesktopApp, input: InputGuard,
-                         mayRevealSearch: Bool = true,
-                         review: @MainActor @Sendable (Control) async throws -> InputGuard)
-            async throws -> (needsMedia: Bool, guardAfterReview: InputGuard) {
+    private typealias Candidate = (Entry, String?)
+
+    private func surfaceCandidates(_ intent: SurfaceIntent, on target: DesktopApp, input: InputGuard)
+            throws -> (webCount: Int, matches: [Candidate], disclosures: [Candidate]) {
+        try input.check()
         try validateWindow(target)
         try requireForeground(target)
         guard let window = pinned else { throw DesktopError.window }
-        if intent == .search { requestedField = FieldRequest(pid: target.id) }
         let application = AXUIElementCreateApplication(target.id)
         let web = AppLauncher.browsers.contains(target.bundle)
-        if (web || target.bundle == "com.spotify.client"), !accessibilityReady(application) {
-            // Chromium and Electron can expose only the window shell until
-            // an assistive client requests the current document's AX tree.
-            let manual = AXUIElementSetAttributeValue(application, "AXManualAccessibility" as CFString, kCFBooleanTrue)
-            if manual == .success { try await Task.sleep(for: .milliseconds(80)) }
-            try input.check()
-            try validateWindow(target)
-        }
         var webCount = 0
         let deadline = ContinuousClock.now + .milliseconds(1200)
         let root = documentRoot(in: window.element, app: application) ?? window.element
@@ -172,12 +160,46 @@ extension Desktop {
         }
         try input.check()
         try validateWindow(target)
+        guard index == queue.count else {
+            throw DesktopError.unsupported("Control discovery timed out. No input was sent.")
+        }
+        try requireForeground(target)
+        return (webCount, matches, disclosures)
+    }
+
+    /// Larger than the menu inspector because web controls often live under
+    /// several nested groups. Keep matching and AX object identity together.
+    /// Review each press independently, including links with known destinations.
+    /// Consent applies only to this control, URL and window.
+    func activateSurface(_ intent: SurfaceIntent, on target: DesktopApp, input: InputGuard,
+                         mayRevealSearch: Bool = true,
+                         review: @MainActor @Sendable (Control) async throws -> InputGuard)
+            async throws -> (needsMedia: Bool, guardAfterReview: InputGuard) {
+        try validateWindow(target)
+        try requireForeground(target)
+        guard let window = pinned else { throw DesktopError.window }
+        if intent == .search { requestedField = FieldRequest(pid: target.id) }
+        let application = AXUIElementCreateApplication(target.id)
+        let web = AppLauncher.browsers.contains(target.bundle)
+        if (web || target.bundle == "com.spotify.client"), !accessibilityReady(application) {
+            // Chromium and Electron can expose only the window shell until
+            // an assistive client requests the current document's AX tree.
+            let manual = AXUIElementSetAttributeValue(application, "AXManualAccessibility" as CFString, kCFBooleanTrue)
+            if manual == .success { try await Task.sleep(for: .milliseconds(80)) }
+            try input.check()
+            try validateWindow(target)
+        }
+        let (webCount, matches, disclosures) = try surfaceCandidates(intent, on: target, input: input)
         if mayRevealSearch, matches.isEmpty, intent == .search, disclosures.count == 1, let (link, host) = disclosures.first {
             let url: URL? = read(link.element, kAXURLAttribute)
             try input.check()
             let consent = try await review(link.control)
             try consent.check()
             try validateWindow(target)
+            let rescanned = try surfaceCandidates(intent, on: target, input: consent)
+            guard rescanned.matches.isEmpty, rescanned.disclosures.count == 1,
+                  let (only, source) = rescanned.disclosures.first, source == host,
+                  CFEqual(only.element, link.element) else { throw DesktopError.stale }
             let freshURL: URL? = read(link.element, kAXURLAttribute)
             guard freshURL == url, sameWindow(readElement(link.element, kAXWindowAttribute), window.element),
                   link.action == kAXPressAction,
@@ -237,6 +259,9 @@ extension Desktop {
         try guardAtPress.check()
         try validateWindow(target)
         try requireForeground(target)
+        let rescanned = try surfaceCandidates(intent, on: target, input: guardAtPress)
+        guard rescanned.matches.count == 1, let (only, source) = rescanned.matches.first,
+              source == host, CFEqual(only.element, selected.element) else { throw DesktopError.stale }
         let destination: URL? = read(selected.element, kAXURLAttribute)
         guard destination == url, let fresh = entry(for: selected.element, id: selected.control.id),
               fresh.control == current.control, fresh.action == action,
