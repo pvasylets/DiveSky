@@ -1,5 +1,6 @@
 import DiveSkyCore
 import Testing
+@testable import DiveSky
 import Foundation
 
 private let button = Control(id: 1, role: "AXButton", name: "Open")
@@ -49,6 +50,7 @@ private let field = Control(id: 3, role: "AXTextField", name: "Open")
         ("Select the tab 'Files'", "AXTab", "Files"),
         ("Choose the “Allow” option", "AXMenuItem", "Allow"),
         ("Click the 'Search' text box", "AXTextField", "Search"),
+        ("Focus the field named “Search”", "AXTextField", "Search"),
         ("Click text field \"Search\"", "AXTextField", "Search"),
         ("Click the “Sam's files” tab", "AXTab", "Sam's files"),
         ("Click the \"Save and then close\" button", "AXButton", "Save and then close"),
@@ -80,4 +82,18 @@ private let field = Control(id: 3, role: "AXTextField", name: "Open")
     if case .direct = IntentRouter.route("Click the \"OK\" button then type name") {
         Issue.record("Clicking a control cannot establish a trusted typing target")
     }
+}
+
+
+@Test func aFailedFieldRequestCannotAcceptThePreviousEditor() {
+    let start = ContinuousClock.now
+    var request = FieldRequest<Int>(pid: 91, now: start)
+    #expect(request.protects(91, at: start + .seconds(1)))
+    #expect(!request.protects(92, at: start + .seconds(1)))
+    #expect(!request.protects(91, at: start + .seconds(30)))
+    #expect(!request.matches(nil))
+    #expect(!request.matches(1))
+    request.verified = 2
+    #expect(!request.matches(1))
+    #expect(request.matches(2))
 }

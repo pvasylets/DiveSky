@@ -18,11 +18,11 @@ public struct ControlQuery: Sendable {
     }
 
     private static let patterns: [(Kind, WholePhrase)] = [
-        (.button, WholePhrase(#"(?:button|кнопку|кнопка|przycisk)(?: called| labeled| labelled| с названием)? (.+)"#)),
-        (.link, WholePhrase(#"(?:link|ссылку|ссылка|odnośnik|odnosnik)(?: called| labeled| labelled| с названием)? (.+)"#)),
-        (.tab, WholePhrase(#"tab(?: called| labeled| labelled)? (.+)"#)),
-        (.option, WholePhrase(#"option(?: called| labeled| labelled)? (.+)"#)),
-        (.field, WholePhrase(#"(?:text field|text box|field|поле|pole)(?: called| labeled| labelled| с названием)? (.+)"#)),
+        (.button, WholePhrase(#"(?:button|кнопку|кнопка|przycisk)(?: called| named| labeled| labelled| с названием)? (.+)"#)),
+        (.link, WholePhrase(#"(?:link|ссылку|ссылка|odnośnik|odnosnik)(?: called| named| labeled| labelled| с названием)? (.+)"#)),
+        (.tab, WholePhrase(#"tab(?: called| named| labeled| labelled)? (.+)"#)),
+        (.option, WholePhrase(#"option(?: called| named| labeled| labelled)? (.+)"#)),
+        (.field, WholePhrase(#"(?:text field|text box|field|поле|pole)(?: called| named| labeled| labelled| с названием)? (.+)"#)),
     ]
     private static let article = WholePhrase(#"(?:on the|on|the|на|w) (.+)"#)
     private static let quoted = WholePhrase(#"["“«](.+)["”»]"#)

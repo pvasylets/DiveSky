@@ -67,6 +67,28 @@ enum TextFocus {
     }
 }
 
+/// Keep a requested field separate from ordinary focus. Failure to resolve
+/// a field must not leave the old editor eligible for the next insertion.
+struct FieldRequest<Element: Equatable> {
+    let pid: pid_t
+    let created: ContinuousClock.Instant
+    var verified: Element?
+
+    init(pid: pid_t, now: ContinuousClock.Instant = .now) {
+        self.pid = pid
+        created = now
+    }
+
+    func protects(_ target: pid_t, at now: ContinuousClock.Instant = .now) -> Bool {
+        target == pid && now - created < .seconds(30)
+    }
+
+    func matches(_ current: Element?) -> Bool {
+        guard let verified, let current else { return false }
+        return verified == current
+    }
+}
+
 actor Desktop {
     private struct Entry {
         let control: Control
@@ -93,6 +115,7 @@ actor Desktop {
     private var pinned: Window?
     private var searchField: AXUIElement?
     private var focusBeforeSearch: AXUIElement?
+    private var requestedField: FieldRequest<AXUIElement>?
 
     private func identity(_ target: DesktopApp) -> Window? {
         let app = AXUIElementCreateApplication(target.id)
@@ -186,9 +209,10 @@ actor Desktop {
     }
 
     func resolve(_ label: String, on target: DesktopApp, rescan: Bool) throws -> Control {
+        let query = ControlQuery(label)
+        if query.kind == .field { requestedField = FieldRequest(pid: target.id) }
         if rescan { _ = try inspect(target) }
         guard let observation, observation.pid == target.id else { throw DesktopError.stale }
-        let query = ControlQuery(label)
         if let spatial = query.spatial {
             guard let match = spatialMatch(spatial, in: observation) else {
                 throw DesktopError.unsupported("Could not verify a unique neighboring control. Use its visible name.")
@@ -210,7 +234,7 @@ actor Desktop {
     }
 
     func perform(_ action: Action, control: Control?, on target: DesktopApp,
-                 revalidateFocus: Bool, inputGuard: InputGuard) throws {
+                 revalidateFocus: Bool, inputGuard: InputGuard) async throws {
         try inputGuard.check()
         try checkPermission(target)
         try requireForeground(target)
@@ -264,13 +288,15 @@ actor Desktop {
                 try inputGuard.check()
             }
             try requireForeground(target)
-            if let action = saved.action {
+            if TextFocus.roles.contains(control.role) {
+                try await focus(saved, app: app, target: target, inputGuard: inputGuard)
+            } else if let action = saved.action {
                 try validate(AXUIElementPerformAction(saved.element, action as CFString))
-            } else {
-                try validate(AXUIElementSetAttributeValue(saved.element, kAXFocusedAttribute as CFString, kCFBooleanTrue))
-            }
+            } else { throw DesktopError.stale }
         case .type(let text):
-            guard let field = readElement(app, kAXFocusedUIElementAttribute),
+            let receiver = readElement(app, kAXFocusedUIElementAttribute)
+            try verifyInsertionTarget(receiver, target: target)
+            guard let field = receiver,
                   let role: String = read(field, kAXRoleAttribute),
                   TextFocus.allowsTyping(role: role, subrole: read(field, kAXSubroleAttribute)) else { throw DesktopError.focus }
             if let searchField, !CFEqual(searchField, field) { throw DesktopError.stale }
@@ -310,6 +336,9 @@ actor Desktop {
                 }
             }
         case .shortcut(let shortcut):
+            if shortcut == .paste || shortcut == .cut {
+                try verifyInsertionTarget(readElement(app, kAXFocusedUIElementAttribute), target: target)
+            }
             let (code, flags) = try shortcut.event(in: target.bundle)
             try inputGuard.check()
             try sendKey(code, flags: flags, pid: target.id)
@@ -334,6 +363,39 @@ actor Desktop {
         }
     }
 
+    private func verifyInsertionTarget(_ field: AXUIElement?, target: DesktopApp) throws {
+        guard let request = requestedField, request.protects(target.id) else { return }
+        guard request.matches(field) else {
+            throw DesktopError.unsupported("The requested field is not focused. Select the field again before typing.")
+        }
+        requestedField = nil
+    }
+
+    /// A field can expose AXShowMenu or AXPress without transferring focus.
+    /// Always request focus explicitly and verify the actual input receiver.
+    private func focus(_ entry: Entry, app: AXUIElement, target: DesktopApp, inputGuard: InputGuard) async throws {
+        requestedField = FieldRequest(pid: target.id)
+        if !sameWindow(entry.element, readElement(app, kAXFocusedUIElementAttribute)) {
+            try inputGuard.check()
+            try requireForeground(target)
+            try validate(AXUIElementSetAttributeValue(entry.element, kAXFocusedAttribute as CFString, kCFBooleanTrue))
+        }
+        let deadline = ContinuousClock.now + .milliseconds(500)
+        repeat {
+            try inputGuard.check()
+            try requireForeground(target)
+            try validateWindow(target)
+            if let field = readElement(app, kAXFocusedUIElementAttribute), CFEqual(field, entry.element),
+               let role: String = read(field, kAXRoleAttribute),
+               TextFocus.allowsTyping(role: role, subrole: read(field, kAXSubroleAttribute)) {
+                requestedField?.verified = field
+                return
+            }
+            try await Task.sleep(for: .milliseconds(25))
+        } while ContinuousClock.now < deadline
+        throw DesktopError.unsupported("Could not verify focus in the selected field. Check the target before typing.")
+    }
+
     /// Require a focus transition. Never read field contents. A generic editable role alone cannot
     /// establish that the intended search field received focus.
     func requireSearchFocus(_ target: DesktopApp, inputGuard: InputGuard) async throws {
@@ -356,6 +418,7 @@ actor Desktop {
                 let labels: [String] = attributes.compactMap { read(field, $0) }
                 if TextFocus.isSearch(role: role, subrole: read(field, kAXSubroleAttribute),
                                       label: labels.joined(separator: " ")) {
+                    requestedField = nil
                     searchField = field
                     return
                 }
