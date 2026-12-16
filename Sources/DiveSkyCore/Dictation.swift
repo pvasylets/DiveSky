@@ -136,7 +136,21 @@ public struct Dictation: Equatable, Sendable {
         return change(to: text + (space ? " " : "") + words)
     }
 
+    #if os(Linux)
+    // Corelibs Foundation lacks sentence enumeration. Use a limited boundary
+    // rule for portable diagnostics. Apple builds retain native segmentation.
+    private static func spans(_ text: String, paragraph: Bool) -> [Range<String.Index>] {
+        let pattern = paragraph ? #"\S[^\r\n]*"# : #"\S[^\r\n]*?(?:[.!?]+[”’"]*(?=\s|$)|(?=[\r\n]|$))"#
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return [] }
+        return regex.matches(in: text, range: NSRange(text.startIndex..., in: text))
+            .compactMap { Range($0.range, in: text) }
+    }
+    #endif
+
     private static func firstPart(_ text: String, paragraph: Bool) -> Range<String.Index>? {
+        #if os(Linux)
+        return spans(text, paragraph: paragraph).first
+        #else
         var match: Range<String.Index>?
         text.enumerateSubstrings(in: text.startIndex..., options: paragraph ? .byParagraphs : .bySentences) { _, range, _, stop in
             // Foundation can include trailing whitespace in a sentence.
@@ -151,11 +165,16 @@ public struct Dictation: Equatable, Sendable {
             }
         }
         return match
+        #endif
     }
 
     private static func lastSentence(_ text: String) -> Range<String.Index>? {
+        #if os(Linux)
+        return spans(text, paragraph: false).last
+        #else
         var last: Range<String.Index>?
         text.enumerateSubstrings(in: text.startIndex..., options: .bySentences) { _, range, _, _ in last = range }
         return last
+        #endif
     }
 }

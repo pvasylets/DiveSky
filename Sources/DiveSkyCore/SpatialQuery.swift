@@ -1,4 +1,4 @@
-import CoreGraphics
+import Foundation
 
 /// Resolve relationships between named Accessibility controls. Coordinates
 /// are evidence for choosing a control, never a click destination.
