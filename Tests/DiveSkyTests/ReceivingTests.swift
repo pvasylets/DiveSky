@@ -112,15 +112,28 @@ import Testing
     });
     </script>
     """.write(to: page, atomically: true, encoding: .utf8)
-    let config = NSWorkspace.OpenConfiguration()
-    config.createsNewApplicationInstance = true
-    config.arguments = ["--user-data-dir=" + directory.appendingPathComponent("profile").path,
-        "--no-first-run", "--no-default-browser-check", "--disable-background-networking", "--disable-sync",
+    let process = Process()
+    process.executableURL = chrome.appendingPathComponent("Contents/MacOS/Google Chrome")
+    process.standardOutput = FileHandle.nullDevice
+    process.standardError = FileHandle.nullDevice
+    process.arguments = ["--user-data-dir=" + directory.appendingPathComponent("profile").path,
+        "--no-first-run", "--use-mock-keychain", "--no-default-browser-check", "--disable-background-networking", "--disable-sync",
         "--disable-component-update", "--host-resolver-rules=MAP * ~NOTFOUND", "--force-renderer-accessibility",
         page.absoluteString]
-    let app = try await NSWorkspace.shared.openApplication(at: chrome, configuration: config)
-    try #require(app.bundleIdentifier == "com.google.Chrome")
-    defer { app.terminate() }
+    try process.run()
+    defer { if process.isRunning { process.terminate() } }
+    let startupDeadline = ContinuousClock.now + .seconds(15)
+    var launched: NSRunningApplication?
+    while process.isRunning && .now < startupDeadline {
+        if let candidate = NSRunningApplication(processIdentifier: process.processIdentifier),
+           candidate.bundleIdentifier == "com.google.Chrome", candidate.isFinishedLaunching {
+            launched = candidate
+            break
+        }
+        try await Task.sleep(for: .milliseconds(100))
+    }
+    let app = try #require(launched)
+    _ = app.activate()
     let target = try #require(DesktopApp(app))
     let desktop = Desktop()
     let console = ConsoleModel()
@@ -158,5 +171,82 @@ import Testing
             try await waitForTitle(marker)
             print("Chrome marker", marker, "observed after", start.duration(to: .now))
         }
+    }
+}
+
+/// Only open a new, empty, uniquely named file on the disposable runner.
+@Test(.enabled(if: ProcessInfo.processInfo.environment["DIVESKY_TEXTEDIT_CI"] == "1"))
+@MainActor func textEditReceivingState() async throws {
+    try #require(ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true")
+    try #require(AXIsProcessTrusted())
+    try #require(NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.TextEdit").isEmpty)
+    let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".txt")
+    try Data().write(to: file, options: .withoutOverwriting)
+    let config = NSWorkspace.OpenConfiguration()
+    config.createsNewApplicationInstance = true
+    let app = try await NSWorkspace.shared.open([file],
+        withApplicationAt: URL(fileURLWithPath: "/System/Applications/TextEdit.app"), configuration: config)
+    try #require(app.bundleIdentifier == "com.apple.TextEdit")
+    defer { app.terminate() }
+    let target = try #require(DesktopApp(app))
+    let desktop = Desktop()
+    let console = ConsoleModel()
+    console.settings.commandsOnly = true
+    console.selectedTarget = target
+    let root = AXUIElementCreateApplication(target.id)
+    func contains(_ expected: String) -> Bool {
+        var item: CFTypeRef?
+        var text: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(root, kAXFocusedUIElementAttribute as CFString, &item) == .success,
+              let item, CFGetTypeID(item) == AXUIElementGetTypeID(),
+              AXUIElementCopyAttributeValue(item as! AXUIElement, kAXValueAttribute as CFString, &text) == .success
+        else { return false }
+        return text as? String == expected
+    }
+    func checkDocument() async throws {
+        let title = try await desktop.windowTitle(target)
+        let sameFile = title?.contains(file.deletingPathExtension().lastPathComponent) == true
+        try #require(sameFile && app.isActive && console.target == target)
+    }
+    let launch = ContinuousClock.now + .seconds(10)
+    while .now < launch {
+        if (try? await desktop.windowTitle(target))?.contains(file.deletingPathExtension().lastPathComponent) == true && app.isActive && contains("") { break }
+        try await Task.sleep(for: .milliseconds(100))
+    }
+    try await checkDocument()
+    try #require(contains(""))
+    for i in 1...5 {
+        let sentence = "The gate opens Friday."
+        var approvals = 0
+        for phrase in ["Start dictation", sentence, "Replace Friday with Monday", "Undo that", "Insert draft", "Undo"] {
+            try await checkDocument()
+            console.input = phrase
+            console.run()
+            let deadline = ContinuousClock.now + .seconds(5)
+            while console.busy && .now < deadline {
+                if let pending = console.pending {
+                    try await checkDocument()
+                    try #require(pending.target == target)
+                    if phrase == "Insert draft" {
+                        try #require(pending.action == .type(sentence) && contains(""))
+                        approvals += 1
+                    } else { try #require(phrase == "Undo") }
+                    console.respond(true, to: pending.id)
+                }
+                try await Task.sleep(for: .milliseconds(15))
+            }
+            try #require(!console.busy && !console.isError)
+            switch phrase {
+            case "Start dictation": try #require(console.draft?.active == true)
+            case "Replace Friday with Monday": try #require(console.draft?.text == "The gate opens Monday.")
+            case "Insert draft": try #require(console.draft == nil && contains(sentence))
+            case "Undo":
+                while .now < deadline && !contains("") { try await Task.sleep(for: .milliseconds(30)) }
+                try #require(contains(""))
+            default: try #require(console.draft?.text == sentence && contains(""))
+            }
+        }
+        try #require(approvals == 1)
+        print("Verified TextEdit sequence", i)
     }
 }

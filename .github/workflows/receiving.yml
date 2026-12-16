@@ -18,4 +18,8 @@ jobs:
       - run: ./script/practice.sh --build-only
       - run: DIVESKY_PRACTICE_CI=1 swift test --filter practiceReceivingState
       - if: always() && !cancelled()
-        run: DIVESKY_CHROME_CI=1 swift test --filter chromeReceivingState
+        timeout-minutes: 3
+        run: DIVESKY_CHROME_CI=1 swift test --skip-build --filter chromeReceivingState
+      - if: always() && !cancelled()
+        timeout-minutes: 3
+        run: DIVESKY_TEXTEDIT_CI=1 swift test --skip-build --filter textEditReceivingState
