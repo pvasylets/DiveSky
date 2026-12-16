@@ -1,6 +1,6 @@
 /// A reply can change the amount of an earlier scroll without supplying
 /// a direction. It cannot inherit a click, key combination or text value.
-enum NavigationReply {
+enum NavigationReply: Sendable {
     case repeatStep, reverse, resize(ScrollAmount), continueScroll
 
     private static let repeatRequest = WholePhrase(#"(?:(?:do|try|repeat|repeating|run|make) )?(?:(?:it|this|that|the same|the same thing|it the same way|that the same way|the last (?:one|step|move)|that last (?:one|step|move)) )?(?:once again|one more time|again|once more|another time|all over again)|(?:repeat|repeating|redo|do) (?:it|that|the same|the last (?:one|step|move))"#)
@@ -66,32 +66,14 @@ enum NavigationReply {
     }
 
     static func parse(_ words: String) -> Self? {
-        switch words {
-        case "do it again", "do that once more", "repeat", "another one", "same again",
-             "same direction", "again", "one more time", "once more", "repeat that", "do that again",
-             "keep going", "do the same thing", "same thing again", "one more", "same way",
-             "еще раз", "повтори", "еще", "powtorz", "jeszcze raz", "ponownie":
-            return .repeatStep
-        case "reverse that", "the opposite way", "opposite direction", "back", "go the other way",
-             "the other way", "go the opposite direction", "in reverse", "in the other direction",
-             "обратно", "вернись обратно", "в обратную сторону", "w druga strone", "w przeciwnym kierunku":
-            return .reverse
-        case "a bit more", "a little more", "a little bit more", "a bit further", "a little further",
-             "a little farther", "a touch more", "a tiny bit more", "еще чуть-чуть", "jeszcze troche":
-            return .resize(.small)
-        case "another half screen", "another half a screen", "half a screen more", "half a page more", "another half page", "another half a page", "half a page further":
-            return .resize(.half)
-        case "keep scrolling", "continue scrolling":
-            return .continueScroll
-        default:
-            guard words.hasPrefix("another ") || words.hasSuffix(" more") || words.hasSuffix(" further") else { return nil }
-            var tokens = words.split(separator: " ").map(String.init)
-            if tokens.first == "another" { tokens.removeFirst() }
-            else { tokens.removeLast() }
-            guard let measurement = ScrollParameters(&tokens), tokens.isEmpty, measurement.count == 1,
-                  let pixels = measurement.pixels else { return nil }
-            return .resize(.pixels(pixels))
-        }
+        if let reply = LanguageCatalog.current?.replies[words] { return reply }
+        guard words.hasPrefix("another ") || words.hasSuffix(" more") || words.hasSuffix(" further") else { return nil }
+        var tokens = words.split(separator: " ").map(String.init)
+        if tokens.first == "another" { tokens.removeFirst() }
+        else { tokens.removeLast() }
+        guard let measurement = ScrollParameters(&tokens), tokens.isEmpty, measurement.count == 1,
+              let pixels = measurement.pixels else { return nil }
+        return .resize(.pixels(pixels))
     }
 
     func resolve(_ context: FollowUp?) -> Action? {

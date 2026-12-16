@@ -60,6 +60,7 @@ public enum IntentRouter {
         var rest = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !rest.isEmpty, rest.count <= CommandParser.maxInputLength else { return ask }
         if VoiceTurn.isStop(rest) { return .stop }
+        guard LanguageCatalog.current != nil else { return .clarify("Command vocabulary unavailable. Check the installation.") }
         let corrected = CommandParser.canonical(rest).trimmingCharacters(in: CharacterSet(charactersIn: " .!?,"))
         if let reply = NavigationReply.contextual(replyWords(rest), previous: previous) { return reply }
         if let subject = correction.capture(corrected) ?? correction.capture(corrected, index: 2)

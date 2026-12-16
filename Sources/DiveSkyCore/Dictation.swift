@@ -67,38 +67,36 @@ public struct Dictation: Equatable, Sendable {
         if Self.restore.match(words) != nil {
             words = words.contains("paragraph") ? "keep the original first paragraph" : "keep the original first sentence"
         }
-        switch words {
-        case "add a new line", "start a new line", "new line", "next line", "line break": return change(to: text + "\n")
-        case "start a new paragraph", "add a new paragraph", "paragraph", "new paragraph", "next paragraph", "paragraph break": return change(to: text + "\n\n")
-        case "undo my last change", "undo my last edit", "undo that last edit", "undo the last edit", "undo the last revision", "let's undo that", "undo the last change", "undo the last thing", "scratch that", "undo that", "undo last edit", "undo", "restore the previous version",
-             "go back to the previous version", "previous version":
+        if words.isEmpty { return .unchanged }
+        guard let catalog = LanguageCatalog.current else { return .problem("Dictation vocabulary unavailable.") }
+        switch catalog.edits[words] {
+        case .line: return change(to: text + "\n")
+        case .paragraph: return change(to: text + "\n\n")
+        case .undo:
             guard let prior = undo.popLast() else { return .problem("Nothing to undo in this draft.") }
             text = prior
             return .updated
-        case "delete the last sentence", "delete last sentence", "remove the last sentence",
-             "delete my last sentence", "remove my last sentence":
+        case .deleteSentence:
             guard let sentence = Self.lastSentence(text) else { return .unchanged }
             return change(to: String(text[..<sentence.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines))
-        case "keep the original 1st sentence", "actually keep the original 1st sentence", "actually, keep the original 1st sentence", "keep the original first sentence", "actually keep the original first sentence", "actually, keep the original first sentence",
-             "keep the first paragraph", "keep the original first paragraph":
+        case .restore:
             let paragraph = words.hasSuffix("paragraph")
             guard let original, let from = Self.firstPart(original, paragraph: paragraph),
                   let to = Self.firstPart(text, paragraph: paragraph) else {
                 return .problem("There is no original version to restore.")
             }
             return change(to: text.replacingCharacters(in: to, with: original[from]))
-        case "insert draft", "insert the draft", "insert my draft", "insert it here", "review draft", "finish dictation":
+        case .review:
             guard !text.isEmpty else { return .problem("The draft is empty.") }
             active = false
             return .review
-        case "leave dictation", "exit dictation", "save the draft for later", "keep the draft for later", "finish dictating", "stop dictating", "switch to command mode", "go back to command mode", "stop dictation", "end dictation", "pause dictation", "command mode", "leave it as a draft", "keep as draft":
+        case .pause:
             active = false
             return .paused
-        case "discard my draft", "discard this draft": return .discard
-        case "publish", "publish it", "post it", "send it", "submit":
+        case .discard: return .discard
+        case .blocked:
             return .problem("This is an unsent draft. Say Insert draft to review it.")
-        case "": return .unchanged
-        default: break
+        case nil: break
         }
         if let tail = Self.leave.capture(words) {
             if case .direct(let actions) = IntentRouter.route(tail), actions.count == 1,

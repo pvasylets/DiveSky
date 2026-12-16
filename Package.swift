@@ -9,7 +9,7 @@ let package = Package(
         .executable(name: "divesky-bench", targets: ["DiveSkyBench"]),
     ],
     targets: [
-        .target(name: "DiveSkyCore"),
+        .target(name: "DiveSkyCore", resources: [.embedInCode("Language")]),
         .executableTarget(name: "DiveSky", dependencies: ["DiveSkyCore"]),
         .executableTarget(name: "DiveSkyBench", dependencies: ["DiveSkyCore"]),
         .testTarget(name: "DiveSkyTests", dependencies: ["DiveSkyCore", "DiveSky"]),

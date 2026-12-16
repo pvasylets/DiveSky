@@ -1,0 +1,35 @@
+{
+  "line": ["add a new line", "start a new line", "new line", "next line", "line break"],
+  "paragraph": [
+    "start a new paragraph", "add a new paragraph", "paragraph", "new paragraph", "next paragraph",
+    "paragraph break"
+  ],
+  "undo": [
+    "undo my last change", "undo my last edit", "undo that last edit", "undo the last edit",
+    "undo the last revision", "let's undo that", "undo the last change", "undo the last thing",
+    "scratch that", "undo that", "undo last edit", "undo", "restore the previous version",
+    "go back to the previous version", "previous version"
+  ],
+  "deleteSentence": [
+    "delete the last sentence", "delete last sentence", "remove the last sentence",
+    "delete my last sentence", "remove my last sentence"
+  ],
+  "restore": [
+    "keep the original 1st sentence", "actually keep the original 1st sentence",
+    "actually, keep the original 1st sentence", "keep the original first sentence",
+    "actually keep the original first sentence", "actually, keep the original first sentence",
+    "keep the first paragraph", "keep the original first paragraph"
+  ],
+  "review": [
+    "insert draft", "insert the draft", "insert my draft", "insert it here", "review draft",
+    "finish dictation"
+  ],
+  "pause": [
+    "leave dictation", "exit dictation", "save the draft for later", "keep the draft for later",
+    "finish dictating", "stop dictating", "switch to command mode", "go back to command mode",
+    "stop dictation", "end dictation", "pause dictation", "command mode", "leave it as a draft",
+    "keep as draft"
+  ],
+  "discard": ["discard my draft", "discard this draft"],
+  "blocked": ["publish", "publish it", "post it", "send it", "submit"]
+}

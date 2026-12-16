@@ -1,0 +1,143 @@
+{
+  "compose": {
+    "labels": ["start a post", "create post", "create a post", "new post", "compose post", "create a new post"],
+    "phrases": [
+      "show the compose box", "show me the compose box", "open the compose box",
+      "start drafting something", "share something", "share an update", "post something",
+      "post an update", "get ready to post", "start sharing something", "write something here",
+      "start a new thread"
+    ]
+  },
+  "dictate": {
+    "labels": [],
+    "phrases": [
+      "start dictation", "begin dictation", "start dictating", "dictation mode", "let me dictate",
+      "start taking dictation", "take dictation", "switch to dictation"
+    ]
+  },
+  "search": {
+    "labels": [
+      "search", "search query", "search input", "search field", "search here", "search this site",
+      "search or jump to", "search reddit", "search youtube", "search maps", "search places",
+      "search for a place", "search for a place or address", "search spotify",
+      "what do you want to play", "search for songs or artists",
+      "search for artists, songs, or podcasts", "поиск", "пошук", "szukaj", "поиск на карте",
+      "пошук на карті", "пошук на карті та адрес"
+    ],
+    "phrases": [
+      "open site search", "search this site", "focus the search box", "focus search",
+      "open the search bar", "use the search bar", "go to the search field"
+    ]
+  },
+  "home": {
+    "labels": ["home", "home feed", "feed", "news feed"],
+    "phrases": ["take me back to my feed", "go back to my feed"],
+    "destinations": ["home feed", "news feed", "feed", "timeline", "home page"]
+  },
+  "profile": {
+    "labels": ["my profile", "profile", "view profile", "your profile"],
+    "destinations": ["profile", "profile page", "account profile"]
+  },
+  "settings": {
+    "labels": ["settings", "settings and privacy", "settings & privacy"],
+    "destinations": ["site settings", "account settings", "privacy settings"]
+  },
+  "explore": {
+    "labels": ["explore", "discover"],
+    "destinations": ["explore", "explore page", "discover page"]
+  },
+  "notifications": {
+    "labels": ["notifications", "activity"],
+    "destinations": ["notifications", "notification center"]
+  },
+  "saved": {
+    "labels": ["saved", "bookmarks", "saved items"],
+    "destinations": ["saved posts", "saved items", "bookmarks"]
+  },
+  "library": {
+    "labels": ["your library", "library", "my library"],
+    "destinations": ["music library", "video library", "library"]
+  },
+  "history": {
+    "labels": ["history", "watch history"],
+    "destinations": ["watch history", "listening history"]
+  },
+  "subscriptions": {
+    "labels": ["subscriptions"],
+    "destinations": ["subscriptions"]
+  },
+  "trending": {
+    "labels": ["trending", "trending now"],
+    "destinations": ["trending page", "trending videos", "trending"]
+  },
+  "following": {
+    "labels": ["following"],
+    "destinations": ["following feed"]
+  },
+  "forYou": {
+    "labels": ["for you", "recommended"],
+    "destinations": ["for you feed", "for you tab", "recommended feed"]
+  },
+  "issues": {
+    "labels": ["issues"],
+    "destinations": [
+      "issues", "issues tab", "repository issues", "open issues", "issues for this repository",
+      "issues in this repository"
+    ]
+  },
+  "pullRequests": {
+    "labels": ["pull requests"],
+    "destinations": ["pull requests", "pull requests tab"]
+  },
+  "readme": {
+    "labels": ["readme", "readme.md"],
+    "destinations": ["readme", "readme file", "repository readme", "readme.md"]
+  },
+  "files": {
+    "labels": ["code"],
+    "destinations": ["code tab", "repository files"]
+  },
+  "releases": {
+    "labels": ["releases"],
+    "destinations": ["releases tab", "repository releases"]
+  },
+  "play": {
+    "labels": ["play", "play (k)", "resume playback"]
+  },
+  "pause": {
+    "labels": ["pause", "pause (k)", "pause playback"]
+  },
+  "nextTrack": {
+    "labels": ["next track", "skip to next"],
+    "phrases": [
+      "skip this song", "skip this track", "skip to the next track", "next song", "next track",
+      "play the next song"
+    ]
+  },
+  "previousTrack": {
+    "labels": ["previous track", "skip to previous"],
+    "phrases": ["previous song", "previous track", "play the previous song", "go back one track"]
+  },
+  "mute": {
+    "labels": ["mute", "mute (m)"]
+  },
+  "unmute": {
+    "labels": ["unmute", "unmute (m)"]
+  },
+  "captions": {
+    "labels": ["subtitles/closed captions (c)", "captions", "subtitles"],
+    "phrases": ["toggle captions", "toggle subtitles"]
+  },
+  "zoomIn": {
+    "labels": ["zoom in"],
+    "phrases": ["zoom in on the map", "zoom the map in"]
+  },
+  "zoomOut": {
+    "labels": ["zoom out"],
+    "phrases": ["zoom out on the map", "zoom the map out"]
+  },
+  "directions": {
+    "labels": ["directions", "get directions"],
+    "destinations": ["directions", "driving directions"]
+  }
+}
