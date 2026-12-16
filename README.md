@@ -28,15 +28,22 @@ This launches `dist/DiveSky.app`. The build uses ad hoc signing by default. To r
 
 Speech requires on-device recognition assets for your chosen language. In a quiet room you can switch off **Require “Computer” before each spoken command** for the session, as in the recording. Direct commands execute immediately. Nearby speech or audio can trigger them. Stop before entering credentials or changing tasks.
 
-| Try typing | What happens |
-| --- | --- |
-| `Open GitHub`, `Open X`, `Open LinkedIn`, `Open Instagram` | Opens a web address in your browser. Sign in yourself if needed. |
-| `Scroll down`, `press tab`, `left down right up` | Sends input to the selected app. |
-| `Click Continue` | Looks for a matching Accessibility control. Names depend on the app language. |
-| `Read window`, `click text Continue` | Uses local OCR on the selected window. |
-| `Open TextEdit then new document then type Hello from DiveSky` | Chains explicit steps. Dictation takes the rest of the command literally. If a window loads slowly, run the steps separately. |
+## What you can say
 
-Direct sequences are limited to 12 steps. Press **⌥⌘1** or **⌥⌘2** to change console size. In Russian speech mode try “Компьютер, влево затем вниз”.
+Type these phrases first. In a voice session, add “Computer” or “Компьютер” when addressing is enabled. The examples below describe the current source branch.
+
+| Phrase | Expected behavior |
+| --- | --- |
+| “Could you open GitHub?” · “Перейди в инстаграм” | Opens a new page in the selected supported browser or the default browser. |
+| “Open release v0.1.1 for DiveSky” | Opens a specific GitHub release. Try “Show releases for owner/repo” for other projects. |
+| “Покажи следующую неделю” · “Back to today” | Uses Calendar’s week view and date shortcuts. |
+| “Scroll down a bit” · “А теперь обратно” | Scrolls a page and reverses the direction on the same target. |
+| “Open Spotify then search” | Requests quick search. If DiveSky cannot confirm focus, it stops before the next step. |
+| “Show controls” · “Click Continue” | Finds an enabled Accessibility control. A partial label requires review. |
+| “Прочитай экран” · “Click text Continue” | Runs local OCR. Clicking requires one complete matching text region. |
+| “Open TextEdit then new document then type Hello from DiveSky” | Creates an empty document and inserts the literal text after “type”. |
+
+A sequence can contain up to 12 steps. Use “then” or “затем” between steps. Open a website separately and check the loaded tab before the next request. “Again” and “обратно” use up to 30 seconds of recent navigation context. Clicking and typing cannot be repeated by reference. Change the console size with **⌥⌘1** and **⌥⌘2**.
 
 ## Choose a model for other requests
 
@@ -52,13 +59,13 @@ If a server is already running, check its settings first. Select **Ollama**, ent
 
 **OpenAI** and **Anthropic** are optional remote planners. Enter a session key in Settings or supply `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` in the app process environment. Never commit credentials. Before each remote planning request, review the goal, app, control labels, recent steps and optional image. **Send once** shares this context with the selected provider. API fees and provider data policies apply.
 
-Model actions require review. Check the target and proposed text or coordinates before **Allow once**. For example, focus an empty TextEdit document and ask “Draft a two-sentence invitation to a hike and insert it here”. The plan ends after insertion. A vision model may propose a click, drag, control-drag or zoom. Their effects depend on the receiving app. Plans stop after eight actions. Keep the target in front and avoid private windows.
+Model actions require review. Check the target and proposed text or coordinates before **Allow once**. For example, focus an empty TextEdit document and ask “Draft a two-sentence invitation to a hike and insert it here”. Explicit drafting requests omit the window image and control labels. Check the preview and destination before inserting. The plan ends after insertion. A vision model may propose a click, drag, control-drag or zoom. Their effects depend on the receiving app. Plans stop after eight actions. Keep the target in front and avoid private windows.
 
 ## Privacy and limitations
 
-Screen Recording is required for OCR, optional images and the optional **Measure window changes after arrows and scrolling** diagnostic. The diagnostic compares frames for up to 800 ms after dispatch. Any animation may trigger it. DiveSky keeps captures in memory. An enabled local vision planner receives the selected window, including browser chrome. Remote image sharing requires separate opt-in and review. Activity can include sensitive text. Clear it after use.
+Screen Recording is required for OCR, optional images and the optional **Measure window changes after navigation and arrows** diagnostic. The diagnostic compares frames for up to 800 ms after dispatch. Any animation may trigger it. DiveSky keeps captures in memory. An enabled local vision planner receives the selected window, including browser chrome. Remote image sharing requires separate opt-in and review. Activity can include sensitive text. Clear it after use.
 
-Support varies by app. A successful input dispatch does not prove that the intended action occurred. Browser controls can be sparse. Mail, calendar and map workflows depend on visible UI and have no dedicated integrations.
+Support varies by app. A successful input dispatch does not prove that the intended action occurred. Browser controls can be sparse. Calendar navigation uses app-specific shortcuts. Rescheduling events, using Mail and manipulating maps depend on the target UI. The [verification notes](docs/verification.md) separate live tests from examples and limitations.
 
 ## Verify and contribute
 
@@ -70,6 +77,6 @@ swift run -c release divesky-bench
 DIVESKY_TEXT_MODEL=qwen3-vl:2b DIVESKY_VISION_MODEL=qwen3-vl:2b swift test
 ```
 
-Contributions are welcome. Try a short command in another app or language and [open an issue](https://github.com/pvasylets/DiveSky/issues) with your macOS version, exact phrase, expected result and observed behavior. Use a disposable document and omit private text, keys and screenshots. Reproducible tests for interrupted commands and unexpected focus changes are especially useful.
+See the [contribution guide](CONTRIBUTING.md) for the module layout and checks. Try a short command in another app or language and [open an issue](https://github.com/pvasylets/DiveSky/issues) with your macOS version, exact phrase, expected result and observed behavior. Use a disposable document and omit private text, keys and screenshots. Reproducible tests for interrupted commands and unexpected focus changes are especially useful.
 
 [MIT license](LICENSE) · [Release notes](docs/release.md)

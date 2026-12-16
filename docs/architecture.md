@@ -4,14 +4,27 @@ The reference is [Zico's OpenDive recording](https://x.com/zicojiao/status/21328
 
 ## Design
 
-| Path | Decision |
-| --- | --- |
-| Spoken controls | Capture only in a user-started session. Use local audio activity, a stable partial transcript and a short pause to close a turn. Begin listening again while the command runs. A new complete utterance can replace the queued command. |
-| Direct commands | Parse explicit app, URL, navigation, text and control commands before invoking a model. Bounded directional sequences use the same keyboard dispatcher. |
-| Accessibility | Read named controls from the selected app. Use a serial actor so the screen observation and the native element references stay together. Revalidate the app, window and element before execution. Abort directional sequences on physical input. |
-| Vision | Prefer the Accessibility action. When explicitly enabled, capture one selected window. Local OCR can match visible text. The optional vision planners can propose points and gestures, with a window preview and fresh frame checks before clicking. |
-| Planning | Use Apple Intelligence or loopback Ollama locally. Optional OpenAI and Anthropic requests require per-step disclosure and review. Send structured observations and accept a bounded schema. A model may choose a listed control or request a reviewed visual click. User review happens before model-proposed clicks, key presses and typing. |
-| Feedback | Keep a non-activating status panel separate from the main console. Show action dispatch, duration, and the transcript. The stop shortcut cancels queued steps and ends audio capture. |
+```text
+Command field  ─┐
+                ├─ IntentRouter ── stop or clarify
+VoiceTurn ──────┘       │
+                        ├─ direct actions ── DirectWorkflow ────────────────┐
+                        └─ model request ─── PlanRunner ── ReviewGate ─────┤
+                                                                         │
+                       Desktop / WindowReader ◀──────────────────────────┘
+```
+
+**Input.** Speech starts only in a user-initiated session. Local audio activity and transcript stability determine the end of a turn. Typed input and completed speech share a router. The console owns one running task and a single replacement slot. Stop clears the slot, cancels the task and releases any pending review.
+
+**Direct commands.** `DiveSkyCore` contains the vocabulary, typed actions and control matching. `IntentRouter` must resolve a complete sequence before dispatching its first step. Literal dictation consumes the remaining text. `FollowUp` stores a reversible navigation operation for at most 30 seconds. An application or tab change invalidates the context when the available window attributes change.
+
+**Execution.** `AppLauncher` uses Launch Services with known bundle identifiers, running applications and exact application names in standard installation folders. `DirectWorkflow` coordinates dispatch, cancellation and optional timing. `Desktop` keeps native Accessibility references isolated in an actor. It checks the process, foreground application, focused window, document and title. Browsers can hide tab identity or reuse a title, so these checks cannot detect every navigation. The only intentional document transition inside a direct sequence is a new document. It must expose a changed identity before a subsequent action.
+
+**Input safety.** `InputGuard` checks physical input before dispatch. Direct controls are checked again against the live element. Ambiguous names stop the action. A partial name requires review. Browser scrolling uses a wheel event over a point in the selected window after checking its Accessibility owner. Returning to the top applies a bounded scroll of 30,000 pixels, which can fall short on long feeds. Other apps use page keys. Search verification uses field roles and accessible labels, without reading the field value.
+
+**Planning.** `PlannerSettings` holds session credentials and remote image consent. `PlanRunner` observes the target for each step, restricts read-only goals, rejects repeated actions and stops at eight steps. `ReviewGate` binds a response to one pending decision. A remote request and a subsequent action have separate approvals. A draft can return text or ask for clarification. Ollama receives only the writing brief for that path. The app ends a plan immediately after insertion.
+
+**Window images.** `WindowReader` captures the selected window for OCR, optional visual planning or diagnostics. Reviewed clicks and gestures compare a fresh frame, window geometry and a small region around the requested point. Measurements sample pixel changes independently of the receiving app’s actual state.
 
 [Apple Accessibility API](https://developer.apple.com/documentation/applicationservices/axuielement_h), [ScreenCaptureKit filters](https://developer.apple.com/documentation/screencapturekit/sccontentfilter), [Apple on-device model availability](https://developer.apple.com/documentation/foundationmodels/detecting-available-apple-foundation-models), [Ollama structured outputs](https://docs.ollama.com/capabilities/structured-outputs).
 
@@ -37,4 +50,4 @@ A benchmark should verify the changed UI, not just the input event. Compare full
 
 ## Scope
 
-[OpenAI’s Skydive](https://openai.com/index/meet-skydive/) is the product inspiration. OpenDive is a separate community reference for the 2048 test. DiveSky is an independent implementation. It operates one selected application at a time and reviews each proposed interaction. It does not reproduce Skydive’s continuous multimodal session or guarantee equivalent task coverage.
+[OpenAI’s Skydive](https://openai.com/index/meet-skydive/) is the product inspiration. OpenDive is a separate community reference for the 2048 test. DiveSky is an independent implementation. It operates one selected application at a time and asks for review of model-proposed interactions. It does not reproduce Skydive’s continuous multimodal session or guarantee equivalent task coverage.

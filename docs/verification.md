@@ -1,5 +1,31 @@
 # Verification
 
+## Current development branch
+
+The following checks used typed commands on one Apple silicon Mac. The voice demo and speech measurements below belong to the earlier preview.
+
+| Target | Observed outcome | Limitation |
+| --- | --- | --- |
+| Calendar | Week headings moved forward by seven days and returned after Today. Month view was restored. | Navigation only. No events were edited. |
+| GitHub | A specific release opened at the expected tag. Scrolling and returning to the top worked. | GitHub’s latest link can resolve to the release list for prereleases. |
+| LinkedIn | The inner feed moved by 616 pixels and returned to zero. | Page Down alone failed in this layout. A wheel event over the verified browser window worked. |
+| Instagram and X | Both pages moved and returned to zero. A follow-up after changing tabs was rejected. | Tested in Opera Air. Layouts and focus can change. |
+| Spotify | Launch, inspection, window reading and shortcut delivery worked. | Search focus remained unverified. A small vision model gave the same answer before and after Escape. |
+| Disposable text editor | A literal phrase containing “then stop” stayed intact. The approved draft matched the preview. An ambiguous button and a cancelled partial match produced no click. | Synthetic document and controls. No messages sent. |
+
+In a warmed run on revision `171949d`, 20 of 20 scroll or return commands moved the expected page region. Checks used the observed scroll offset in the browser, including the nested container on LinkedIn. This run followed fixes and excluded setup failures, page loading, language model inference, parsing and speech. The clock then started at the beginning of command execution. Newer builds start timing before routing.
+
+| Timing with frame diagnostics enabled | p50 | p95 |
+| --- | ---: | ---: |
+| Execution start to input dispatch | 40 ms | 51 ms |
+| Execution start to first observed pixel change | 96 ms | 156 ms |
+
+The first separate set of 16 hand-written Russian and English requests produced 15 expected direct routes. One reading request fell through to the planner. After correcting that phrasing all 16 passed. These small examples measure routing on chosen phrases. They do not measure speech recognition or predict performance on arbitrary tasks.
+
+At revision `1985a41`, all 36 tests passed with optional Ollama checks enabled. In a serial run, qwen3-vl:2b selected a named control in 4.2 seconds, recognized a synthetic image in 1.0 seconds and produced a short draft in 5.0 seconds. Model timings include variable loading and caching. The clean release benchmark recorded a routing median of 0.76 ms and p95 of 6.04 ms over 1,000 warm iterations.
+
+## Earlier preview
+
 The 0.1.1 preview built from a clean source export on an Apple silicon Mac running macOS 26.6.2 with Xcode 27.3 and Swift 6.4.4. The staged app passed local signature verification. All 22 Swift tests passed with both Ollama test variables set to qwen3-vl:2b. Two model tests are optional in a default run.
 
 ## Recording
