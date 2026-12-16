@@ -65,6 +65,7 @@ for path in CommandLine.arguments.dropFirst() {
     for noise in [false, true] {
         let keys = expected.keys.filter { $0.hasSuffix("-noise") == noise }
         if noise && path.hasSuffix("/timing.tsv") { continue }
+        if !noise && path.hasSuffix("/timing-noise.tsv") { continue }
         var missed = [String]()
         var missedNames = 0
         for key in keys.sorted() {

@@ -28,15 +28,19 @@ public struct VoiceTurn: Sendable {
             return heardSpeech && silence >= (dictating ? dictationPause : Self.silence)
         }
         if dictating { return silence >= dictationPause && now - updatedAt >= Self.stableTranscript }
+        // A decoded connector signals a pause inside a command. Do not let
+        // the general silence deadline cut a chain at "then" or a repair.
+        let unfinished = ["and", "then", "the", "to", "into", "with", "actually", "or", "computer"]
+        let last = text.lowercased().split { !$0.isLetter }.last.map(String.init) ?? ""
+        if unfinished.contains(last) {
+            return silence >= .milliseconds(660) && now - updatedAt >= Self.stableTranscript
+        }
         // The last partial may be a whole decoder window behind the audio.
         // After sustained silence finalize the audio instead of waiting for
         // another partial. No words are dispatched until finalization.
         if heardSpeech && silence >= .milliseconds(440) { return true }
         if quickMove { return now - updatedAt >= .milliseconds(95) && silence >= .milliseconds(320) }
-        let unfinished = ["and", "then", "the", "to", "into", "with", "actually", "or", "computer"]
-        let last = text.lowercased().split { !$0.isLetter }.last.map(String.init) ?? ""
-        let pause: Duration = unfinished.contains(last) ? .milliseconds(660) : Self.silence
-        return now - updatedAt >= Self.stableTranscript && silence >= pause
+        return now - updatedAt >= Self.stableTranscript && silence >= Self.silence
     }
 
     /// Addressing is a session input filter, not speaker authentication.

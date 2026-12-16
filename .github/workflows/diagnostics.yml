@@ -1,0 +1,49 @@
+name: Isolated English diagnostics
+on:
+  push:
+    branches: [feature/english-voice-workflows]
+    paths:
+      - .github/workflows/diagnostics.yml
+      - Sources/DiveSkyCore/VoiceTurn.swift
+      - Tests/Speech/**
+      - Tests/DiveSkyTests/SpeechTimingTests.swift
+permissions:
+  contents: read
+jobs:
+  speech:
+    runs-on: macos-26
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - name: Require all fixture voices
+        run: |
+          uname -m
+          sw_vers
+          swift --version
+          for voice in Samantha Daniel Aman; do
+            say -v '?' | grep -E "^$voice[[:space:]]"
+          done
+          python3 Tests/Speech/fixtures.py
+      - name: Replay synthetic speech locally
+        run: |
+          DIVESKY_REPLAY=1 DIVESKY_STREAM=1 swift test --filter replayEnglishAudio
+          python3 Tests/Speech/score.py stream.tsv
+          swiftc Sources/DiveSkyCore/*.swift Tests/Speech/main.swift -o .build/speech/commands
+          .build/speech/commands .build/speech/stream.tsv
+      - name: Time quiet and noisy streaming
+        run: |
+          DIVESKY_TIME_SPEECH=1 swift test --filter timeEnglishStreaming
+          DIVESKY_TIME_SPEECH=1 DIVESKY_TIME_NOISE=1 swift test --filter timeEnglishStreaming
+          .build/speech/commands .build/speech/timing.tsv .build/speech/timing-noise.tsv
+          python3 Tests/Speech/timing.py
+  console:
+    runs-on: macos-26
+    timeout-minutes: 140
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - name: Exercise the console without a target for two hours
+        run: DIVESKY_SOAK=1 swift test --filter isolatedConsoleSoak

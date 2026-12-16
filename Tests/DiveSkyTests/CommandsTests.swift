@@ -123,3 +123,13 @@ import Testing
     #expect(CommandParser.readOnly("Can you identify this?"))
     #expect(!CommandParser.readOnly("Choose the first tab"))
 }
+
+@Test func detectedSpeechDoesNotOverrideAnUnfinishedCommand() {
+    let now = ContinuousClock.now
+    for partial in ["Open Finder and then", "Scroll down, actually…", "Computer,"] {
+        var turn = VoiceTurn()
+        turn.update(partial, at: now)
+        #expect(!turn.isReady(at: now + .milliseconds(500), lastSound: now, heardSpeech: true))
+        #expect(turn.isReady(at: now + .milliseconds(670), lastSound: now, heardSpeech: true))
+    }
+}
