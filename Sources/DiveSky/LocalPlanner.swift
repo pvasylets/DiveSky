@@ -75,7 +75,7 @@ final class LocalPlanner {
         } else {
             guidance = instructions
         }
-        let request = ModelRequest(provider: backend, image: image != nil)
+        let request = ModelRequest(provider: backend, image: backend != .apple && image != nil, controls: !observation.isEmpty)
         let step = try await activity.during(request) {
             let step: PlannerReply
             switch backend {

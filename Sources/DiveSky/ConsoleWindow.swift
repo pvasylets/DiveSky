@@ -51,7 +51,7 @@ struct ConsoleWindow: View {
                             .lineLimit(3)
                             .textSelection(.enabled)
                     }
-                    if let request = model.thinking { ThinkingIndicator(request: request) }
+                    if let request = model.thinking { ThinkingIndicator(request: request, concurrent: model.concurrentRequests) }
                     else if !model.status.isEmpty { status }
                     results
                 }
@@ -463,7 +463,7 @@ struct ConsoleWindow: View {
                         Button("Test connection", action: provider.checkConnection)
                             .disabled(provider.checking || (provider.plannerBackend.isRemote && provider.providerKey.isEmpty))
                         if provider.checking, let request = model.thinking {
-                            ThinkingIndicator(request: request)
+                            ThinkingIndicator(request: request, concurrent: model.concurrentRequests)
                         } else {
                             Text(provider.connectionStatus).font(.caption).lineLimit(3)
                         }

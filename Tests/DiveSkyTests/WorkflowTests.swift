@@ -252,3 +252,20 @@ import Testing
         #expect(ActionReview.needsApproval(.pressText(name), planned: false))
     }
 }
+
+@Test @MainActor func overlappingCallsRetainBothDisclosures() async throws {
+    let console = ConsoleModel()
+    let activity = console.settings.planner.activity
+    let first = ModelRequest(provider: .ollama, image: true, controls: true)
+    let second = ModelRequest(provider: .openAI, image: false)
+    try await activity.during(first) {
+        try await activity.during(second) {
+            #expect(console.thinking == second)
+            #expect(console.concurrentRequests == [first])
+            #expect(first.detail == "Ollama · Local · Image + controls")
+            #expect(second.detail == "OpenAI · Cloud · Text only")
+        }
+        #expect(console.thinking == first && console.concurrentRequests.isEmpty)
+    }
+    #expect(console.thinking == nil && !console.showHUD)
+}

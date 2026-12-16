@@ -60,7 +60,7 @@ private struct HUDContent: View {
         let speaking = model.voiceSession && !model.busy && !model.transcript.isEmpty && !model.isError
         HStack(spacing: 16) {
             if let request = model.thinking {
-                ThinkingIndicator(request: request)
+                ThinkingIndicator(request: request, concurrent: model.concurrentRequests)
                     .frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 if model.voiceSession {

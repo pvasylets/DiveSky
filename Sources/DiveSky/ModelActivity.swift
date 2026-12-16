@@ -7,9 +7,11 @@ struct ModelRequest: Identifiable, Equatable {
     let provider: PlannerBackend
     let image: Bool
 
+    var controls = false
+
     var detail: String {
-        [provider.rawValue, provider.isRemote ? "Cloud" : "Local", image ? "Window image" : nil]
-            .compactMap { $0 }.joined(separator: " · ")
+        [provider.rawValue, provider.isRemote ? "Cloud" : "Local", image ? (controls ? "Image + controls" : "Window image") : (controls ? "UI labels" : "Text only")]
+            .joined(separator: " · ")
     }
 }
 
@@ -17,7 +19,7 @@ struct ModelRequest: Identifiable, Equatable {
 /// indicator, even if a cancelled provider responds out of order.
 @MainActor @Observable
 final class ModelActivity {
-    private var requests: [ModelRequest] = []
+    private(set) var requests: [ModelRequest] = []
     var current: ModelRequest? { requests.last }
     @ObservationIgnored var changed: (() -> Void)?
 
@@ -47,6 +49,7 @@ final class ModelActivity {
 struct ThinkingIndicator: View {
     let request: ModelRequest
     var suppressMotion = false
+    var concurrent: [ModelRequest] = []
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -58,8 +61,10 @@ struct ThinkingIndicator: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text("AI is thinking…").font(.headline)
-                Text(request.detail).font(.subheadline).foregroundStyle(.secondary)
-                    .lineLimit(2).minimumScaleFactor(0.85)
+                ForEach([request] + concurrent) { call in
+                    Text(call.detail).font(.subheadline).foregroundStyle(.secondary)
+                        .lineLimit(concurrent.isEmpty ? 2 : 1).minimumScaleFactor(0.75)
+                }
             }
         }
         .accessibilityElement(children: .combine)

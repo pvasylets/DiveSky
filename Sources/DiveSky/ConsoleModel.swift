@@ -132,6 +132,7 @@ final class ConsoleModel {
     }
     @ObservationIgnored private let approval = ReviewGate()
 
+    var concurrentRequests: [ModelRequest] { Array(settings.planner.activity.requests.dropLast()) }
     var thinking: ModelRequest? { settings.planner.activity.current }
     var showHUD: Bool { voiceSession || busy || thinking != nil }
 
