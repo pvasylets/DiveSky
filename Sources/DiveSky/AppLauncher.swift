@@ -3,6 +3,10 @@ import DiveSkyCore
 
 @MainActor
 enum AppLauncher {
+    nonisolated static let browsers: Set<String> = ["com.apple.Safari", "com.google.Chrome", "org.mozilla.firefox",
+                                     "com.operasoftware.OperaAir", "com.microsoft.edgemac", "com.brave.Browser",
+                                     "company.thebrowser.Browser", "com.operasoftware.Opera"]
+
     /// The console can become frontmost just after Return is received.
     /// Only the first dispatch (or a fresh approval) may transfer focus.
     static func canActivate(foreground: pid_t?, origin: pid_t?, console: pid_t, target: pid_t) -> Bool {
@@ -65,9 +69,6 @@ enum AppLauncher {
     }
 
     static func visit(_ address: URL, using selection: DesktopApp?) async throws -> DesktopApp {
-        let browsers: Set<String> = ["com.apple.Safari", "com.google.Chrome", "org.mozilla.firefox",
-                                     "com.operasoftware.OperaAir", "com.microsoft.edgemac", "com.brave.Browser",
-                                     "company.thebrowser.Browser", "com.operasoftware.Opera"]
         let chosenBrowser = selection.flatMap { browsers.contains($0.bundle) ? $0.bundle : nil }
         let destination = chosenBrowser.flatMap { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) }
             ?? NSWorkspace.shared.urlForApplication(toOpen: address)

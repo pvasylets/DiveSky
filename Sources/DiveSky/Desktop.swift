@@ -191,6 +191,19 @@ actor Desktop {
             else { throw DesktopError.stale }
         }
 
+        if AppLauncher.browsers.contains(target.bundle),
+           let scroll = BrowserScroll(action) {
+            guard let window = pinned?.element else { throw DesktopError.window }
+            // Wheel events need the window server to route the location to
+            // the nested view. Hit-test immediately before posting.
+            try requireForeground(target)
+            let event = try scroll.event(window: window)
+            try requireForeground(target)
+            try inputGuard.check()
+            event.post(tap: .cgSessionEventTap)
+            return
+        }
+
         switch action {
         case .press:
             guard let observation, observation.pid == target.id,

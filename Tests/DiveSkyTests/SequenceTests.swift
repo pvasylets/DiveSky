@@ -51,3 +51,11 @@ import Testing
     #expect(window() != window(document: "b"))
     #expect(window() != window(document: nil))
 }
+
+@Test func browserWheelIsBoundedAndSymmetric() {
+    #expect(BrowserScroll(.key(.down)) == nil)
+    #expect(BrowserScroll(.scroll(.down))?.pixels(height: 800) == -520)
+    #expect(BrowserScroll(.scroll(.up))?.pixels(height: 800) == 520)
+    #expect(BrowserScroll(.scroll(.down))?.pixels(height: 4500) == -1200)
+    #expect(BrowserScroll(.navigate(.top))?.pixels(height: 800) == 30_000)
+}

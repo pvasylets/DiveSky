@@ -20,3 +20,21 @@ for (label, fraction) in [("p50", 0.50), ("p95", 0.95), ("p99", 0.99)] {
     print("Parse and match 120 controls, \(label): \(String(format: "%.3f", value)) ms")
 }
 print("1000 measured iterations. Excludes speech, model, accessibility IPC and app rendering.")
+
+let phrases = ["Can you open GitHub?", "покажи следующую неделю", "пролистай ленту вниз",
+               "Open Spotify then search", "go to the top", "прочти, что на экране",
+               "напечатай Доброе утро!", "next tab", "влево затем вниз", "scroll down then back"]
+var routes: [Double] = []
+for i in 0..<1200 {
+    let phrase = phrases[i % phrases.count]
+    let duration = clock.measure {
+        guard case .direct = IntentRouter.route(phrase) else {
+            fatalError("Expected direct route for \(phrase)")
+        }
+    }
+    routes.append(Timing.milliseconds(duration))
+}
+for (label, fraction) in [("p50", 0.50), ("p95", 0.95), ("p99", 0.99)] {
+    let value = Timing.percentile(fraction, Array(routes.dropFirst(200))) ?? 0
+    print("Route a conversational command, \(label): \(String(format: "%.3f", value)) ms")
+}
