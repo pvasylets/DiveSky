@@ -135,3 +135,10 @@ private func expectClarification(_ text: String, sourceLocation: SourceLocation 
     #expect(BrowserScroll.measured(.down, .pixels(370)).pixels(height: 900) == -370)
     #expect(BrowserScroll.measured(.up, .pixels(Int.max)).pixels(height: 900) == 3000)
 }
+
+@Test func ambiguousEnterDoesNotPressAKeyOrInsertText() {
+    expectClarification("Enter a new room")
+    expectClarification("Input my name")
+    #expect(IntentRouter.route("Enter text: Room 3") == .direct([.type("Room 3")]))
+    #expect(IntentRouter.route("Press Enter") == .direct([.key(.enter)]))
+}

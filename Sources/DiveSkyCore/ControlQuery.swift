@@ -4,12 +4,14 @@ import Foundation
 /// cannot satisfy a request for the button with the same name.
 public struct ControlQuery: Sendable {
     public enum Kind: Sendable {
-        case button, link, field
+        case button, link, field, tab, option
 
         func accepts(_ role: String) -> Bool {
             switch self {
             case .button: ["AXButton", "AXPopUpButton", "AXMenuButton"].contains(role)
             case .link: role == "AXLink"
+            case .tab: role == "AXTab"
+            case .option: ["AXMenuItem", "AXRadioButton", "AXCheckBox"].contains(role)
             case .field: ["AXTextField", "AXSearchField", "AXComboBox", "AXTextArea"].contains(role)
             }
         }
@@ -18,7 +20,9 @@ public struct ControlQuery: Sendable {
     private static let patterns: [(Kind, WholePhrase)] = [
         (.button, WholePhrase(#"(?:button|кнопку|кнопка|przycisk)(?: called| labeled| labelled| с названием)? (.+)"#)),
         (.link, WholePhrase(#"(?:link|ссылку|ссылка|odnośnik|odnosnik)(?: called| labeled| labelled| с названием)? (.+)"#)),
-        (.field, WholePhrase(#"(?:text field|field|поле|pole)(?: called| labeled| labelled| с названием)? (.+)"#)),
+        (.tab, WholePhrase(#"tab(?: called| labeled| labelled)? (.+)"#)),
+        (.option, WholePhrase(#"option(?: called| labeled| labelled)? (.+)"#)),
+        (.field, WholePhrase(#"(?:text field|text box|field|поле|pole)(?: called| labeled| labelled| с названием)? (.+)"#)),
     ]
     private static let article = WholePhrase(#"(?:on the|on|the|на|w) (.+)"#)
     private static let quoted = WholePhrase(#"["“«](.+)["”»]"#)

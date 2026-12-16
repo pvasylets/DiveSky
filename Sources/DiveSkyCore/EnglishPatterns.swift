@@ -54,6 +54,8 @@ enum EnglishPatterns {
         Rule(.navigate(.previousTab), move, "the|my|", "previous|preceding", tab),
         Rule(.navigate(.nextTab), "move|switch|go|jump", "one|a", tab, "right|to the right|over to the right"),
         Rule(.navigate(.previousTab), "move|switch|go|jump", "one|a", tab, "left|to the left|over to the left"),
+        Rule(.key(.goBack), "go|get|navigate|move|take me|bring me", "back to", "the|",
+             "previous|last", "screen|page|view", "|of the app|in this app|in the app"),
         Rule(.key(.goBack), "go|navigate|take me|bring me|move", "back", "one page|a page|in history|in the browser|to the previous page"),
         Rule(.navigate(.forward), "go|navigate|take me|bring me|move", "forward", "one page|a page|in history|in the browser|to the next page"),
         Rule(.key(.goBack), move, "the|my", "previous page|last page i visited"),

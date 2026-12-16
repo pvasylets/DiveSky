@@ -88,6 +88,8 @@ public enum CommandParser {
         }
         let verbs: [(String, (String) -> Action?)] = [
             ("open ", open), ("открой ", open), ("go to ", { website($0).map(Action.visit) }),
+            ("click text field ", { .press("field " + $0) }),
+            ("click text box ", { .press("field " + $0) }),
             ("click text ", { .pressText($0) }), ("нажми текст ", { .pressText($0) }),
             ("click ", { .press($0) }), ("нажми ", { .press($0) }),
             ("kliknij ", { .press($0) }), ("tap ", { .press($0) }), ("кликни ", { .press($0) }),

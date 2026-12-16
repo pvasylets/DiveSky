@@ -18,9 +18,9 @@ public enum IntentRouter {
     private static let ambiguous = expression(#"(?:^|[\s,])(?:or|или|либо|не|нет|ни|don['’]t|dont|not|never|instead of|кроме|кроме как|nie|nigdy|albo|lub|czy|bez|except|unless|if|если|jesli|without|neither|nor|no|cannot|can't|shouldn't|but|но|ale)(?:[\s,]|$)"#)
     private static let launch = expression(#"^(?:open(?: up)?|launch|start(?: up)?|navigate to|visit|browse to|go over to|go back to|get me into|switch over to|jump to|bring up|bring back|load|fire up|show(?: me)?|take me to|switch to|go to|открой(?:-ка)?|открыть|покажи(?:-ка)?|показать|запусти|запустить|перейди (?:в|на)|переключись на|переключись в|зайди (?:в|на)|посмотреть|otw[oó]rz|uruchom|poka[zż]|prze[j]?d[zź] (?:do|na)|wejd[zź] (?:do|na)|odpal|bring me to|pull up|head to)(?:\s+(?:my|the|мне|мой|mi))?(?:,? пожалуйста,?)?\s+"#)
     private static let foreground = expression(#"^(?:bring|move|send|switch) (?:my |the )?(.+?) to (?:the )?(?:front|foreground)$"#)
-    private static let unnamed = WholePhrase(#"(?:click|tap|нажми|кликни|kliknij|press|activate|hit|choose|select|focus|push)(?: on| на| w)?(?: the)?(?: first| second| third| last| next| previous| правую| левую)? (?:link|button|field|кнопку|ссылку|поле|это|it|that|there|przycisk|pole|to)"#)
-    private static let control = expression(#"^(?:press|activate|hit|choose|select|focus(?: on)?|push)\s+(?=(?:the )?(?:button|link|field|text field) )"#)
-    private static let typing = expression(#"^(?:type(?: the following(?: text)?)?|insert text|enter text|dictate|напечатай|введи|вставь текст|набери|wpisz|wstaw tekst|wprowadź|wprowadz)[:：]?\s+"#)
+    private static let unnamed = WholePhrase(#"(?:click|tap|нажми|кликни|kliknij|press|activate|hit|choose|select|focus|push)(?: on| на| w)?(?: the)?(?: first| second| third| last| next| previous| правую| левую)? (?:link|button|field|text field|text box|option|кнопку|ссылку|поле|это|it|that|there|przycisk|pole|to)"#)
+    private static let control = expression(#"^(?:press|activate|hit|choose|select|focus(?: on)?|push)\s+(?=(?:the )?(?:button|link|field|text field|text box|tab|option) )"#)
+    private static let typing = expression(#"^(?:type(?: the following(?: text)?)?|insert text|enter text|input text|dictate|напечатай|введи|вставь текст|набери|wpisz|wstaw tekst|wprowadź|wprowadz)[:：]?\s+"#)
     private static let pageQuery = expression(#"^(?:(?:find|search|look) (?:on (?:this|the) page|in (?:this|the) (?:window|page|document))(?: for)?|найди (?:на (?:этой )?странице|в (?:этом )?окне)|znajd[zź] (?:na (?:tej )?stronie|w (?:tym )?oknie))\s*[:：]?\s+"#)
     private static let pageSuffix = expression(#"^(?:find|look for|search for)\s+(.+)\s+(?:on (?:the|this) page|in (?:this|the) (?:window|document))$"#)
     private static let ordinal = WholePhrase(#"(?:(?:choose|pick|выбери|выбираю|wybierz) )?(?:the )?([a-zа-яё]+)(?: one| option| вариант)?"#)
@@ -75,6 +75,11 @@ public enum IntentRouter {
                 result.append(.type(text))
                 break
             }
+            // Bare "enter ..." can describe typing, visiting a destination
+            // or changing modes. Do not infer a key press or dictation.
+            if input.lowercased().hasPrefix("enter ") || input.lowercased().hasPrefix("input ") {
+                return .clarify("To insert words, say “type” followed by the text. For the key, say “press Return”.")
+            }
             if let query = searchText(input) {
                 guard !query.isEmpty else { return ask }
                 result += [.navigate(.find), .type(query)]
@@ -86,10 +91,11 @@ public enum IntentRouter {
             }
             let clause = boundary.map { String(input[..<$0.lowerBound]) } ?? input
             let literalAddress = !spoken && (clause.contains("://") || clause.contains("/"))
-            let cleaned = repairDestination(literalAddress ? clause : removing(suffix, from: clause), spoken: spoken)
+            let original = literalAddress ? clause : removing(suffix, from: clause)
+            let cleaned = repairDestination(NamedTarget.reorder(original), spoken: spoken)
             let words = CommandLanguage.normalize(CommandParser.canonical(cleaned))
             guard let syntax = commandSyntax(words), match(ambiguous, in: syntax) == nil else { return ask }
-            if unnamed.match(words) != nil { return .clarify("Which control? Include its visible name.") }
+            if words == "click the tab" || words == "click on the tab" || unnamed.match(words) != nil { return .clarify("Which control? Include its visible name.") }
 
             let actions: [Action]
             if let reply = NavigationReply.parse(words) {
@@ -124,8 +130,10 @@ public enum IntentRouter {
             } else if let range = match(launch, in: cleaned) {
                 let destination = String(cleaned[range.upperBound...])
                 let spokenName = CommandLanguage.normalize(CommandParser.canonical(destination))
-                if ["link", "button", "field", "that", "it"].contains(spokenName) { return ask }
-                if (words.hasPrefix("open ") || words.hasPrefix("go to ")) &&
+                if ["link", "button", "field", "that", "it", "app", "application"].contains(spokenName) { return ask }
+                if let name = NamedTarget.appName(destination) {
+                    actions = [.open(name)]
+                } else if (words.hasPrefix("open ") || words.hasPrefix("go to ")) &&
                     (spokenName.hasPrefix("link ") || spokenName.hasPrefix("field ")) {
                     actions = [.press(destination)]
                 } else if let url = repository(destination) {
@@ -227,7 +235,7 @@ public enum IntentRouter {
         guard let first = tokens.first else { return true }
         return ["email", "emails", "message", "messages", "inbox", "last", "latest", "what", "what's", "which", "who", "where", "why", "how",
                 "posts", "files", "events", "all", "recent", "next", "previous"].contains(first) ||
-            tokens.contains(where: { ["from", "about", "containing", "yesterday", "below", "above"].contains($0) })
+            tokens.contains(where: { ["from", "about", "containing", "yesterday", "below", "above", "website", "webpage", "homepage"].contains($0) })
     }
 
     /// Searches stop at insertion. Never interpret part of a search term
