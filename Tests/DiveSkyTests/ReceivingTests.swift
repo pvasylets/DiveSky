@@ -87,6 +87,30 @@ import Testing
         }
         print("Verified Practice sequence", i)
     }
+
+    // Move focus with Practice's own Find button while draft consent is open.
+    try await run("Start dictation")
+    try #require(console.draft?.active == true)
+    try await run("Practice only.")
+    console.input = "Insert draft"
+    console.run()
+    try await verify("pending insertion") { console.pending != nil }
+    let pending = try #require(console.pending)
+    try #require(pending.action == .type("Practice only.") && pending.target == target)
+    let other = ConsoleModel()
+    other.settings.commandsOnly = true
+    other.selectedTarget = target
+    other.input = "Find on this page: sentinel"
+    other.run()
+    try await verify("alternate field") {
+        !other.busy && matches(kAXFocusedUIElementAttribute, kAXValueAttribute, "sentinel")
+    }
+    console.respond(true, to: pending.id)
+    try await verify("stale editor refusal") { !console.busy && console.isError && console.draft != nil }
+    try #require(matches(kAXFocusedUIElementAttribute, kAXValueAttribute, "sentinel"))
+    try await run("Click Draft editor")
+    try await verify("original field unchanged") { matches(kAXFocusedUIElementAttribute, kAXValueAttribute, "") }
+    print("Verified stale editor rejection")
 }
 
 /// Chrome has an empty profile and a local-only document. The document
@@ -172,6 +196,8 @@ private func navigationFixture() throws -> URL {
         throw DesktopError.unsupported("Missing synthetic title marker: " + prefix)
     }
     try await waitForTitle("Trial Ready", timeout: 15)
+    // The title can precede the document and its AX hit-test tree.
+    try await Task.sleep(for: .milliseconds(500))
     for i in 1...5 {
         for (command, marker) in [("Scroll down 400 pixels", "Trial Moved"), ("Go to the top", "Trial Home"),
                                   ("Press right arrow", "Trial Key \(3*i-2)"),
@@ -191,7 +217,8 @@ private func navigationFixture() throws -> URL {
             if console.isError {
                 let category = [DesktopError.window, .focus, .stale, .foreground, .intervened, .permission]
                     .firstIndex { $0.localizedDescription == console.status }
-                print("Browser action rejected, category", category ?? -1)
+                print("Browser action rejected, category", category ?? -1,
+                      "covered", console.status.hasPrefix("The scrolling area is covered"))
             }
             try await waitForTitle(marker)
             print(target.bundle, "marker", marker, "observed after", start.duration(to: .now))
@@ -205,6 +232,12 @@ private func navigationFixture() throws -> URL {
     try #require(ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true")
     try #require(AXIsProcessTrusted())
     try #require(NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.TextEdit").isEmpty)
+    for i in 1...5 {
+        try await checkTextEditFile(i)
+    }
+}
+
+@MainActor private func checkTextEditFile(_ i: Int) async throws {
     let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".txt")
     try Data().write(to: file, options: .withoutOverwriting)
     let config = NSWorkspace.OpenConfiguration()
@@ -240,45 +273,41 @@ private func navigationFixture() throws -> URL {
     }
     try await checkDocument()
     try #require(contains(""))
-    for i in 1...5 {
-        let sentence = "The gate opens Friday."
-        var approvals = 0
-        for phrase in ["Start dictation", sentence, "Replace Friday with Monday", "Undo that", "Insert draft", "Undo"] {
-            try await checkDocument()
-            console.input = phrase
-            console.run()
-            let deadline = ContinuousClock.now + .seconds(5)
-            while console.busy && .now < deadline {
-                if let pending = console.pending {
-                    try await checkDocument()
-                    try #require(pending.target == target)
-                    if phrase == "Insert draft" {
-                        try #require(pending.action == .type(sentence) && contains(""))
-                        approvals += 1
-                    } else { try #require(phrase == "Undo") }
-                    console.respond(true, to: pending.id)
-                }
-                try await Task.sleep(for: .milliseconds(15))
+    let sentence = "The gate opens Friday."
+    var approvals = 0
+    for phrase in ["Start dictation", sentence, "Replace Friday with Monday", "Undo that", "Insert draft", "Undo"] {
+        try await checkDocument()
+        console.input = phrase
+        console.run()
+        let deadline = ContinuousClock.now + .seconds(5)
+        while console.busy && .now < deadline {
+            if let pending = console.pending {
+                try await checkDocument()
+                try #require(pending.target == target)
+                if phrase == "Insert draft" {
+                    try #require(pending.action == .type(sentence) && contains(""))
+                    approvals += 1
+                } else { try #require(phrase == "Undo") }
+                console.respond(true, to: pending.id)
             }
-            if console.isError {
-                let failures = [DesktopError.window, .focus, .stale, .foreground, .intervened, .permission]
-                let known = failures.firstIndex { $0.localizedDescription == console.status }
-                print("TextEdit failed at fixture step", phrase, "category", known ?? -1, "received", contains(sentence))
-            }
-            try #require(!console.busy && !console.isError)
-            switch phrase {
-            case "Start dictation": try #require(console.draft?.active == true)
-            case "Replace Friday with Monday": try #require(console.draft?.text == "The gate opens Monday.")
-            case "Insert draft": try #require(console.draft == nil && contains(sentence))
-            case "Undo":
-                while .now < deadline && !contains("") { try await Task.sleep(for: .milliseconds(30)) }
-                try #require(contains(""))
-            default: try #require(console.draft?.text == sentence && contains(""))
-            }
+            try await Task.sleep(for: .milliseconds(15))
         }
-        try #require(approvals == 1)
-        print("Verified TextEdit sequence", i)
-        // Let TextEdit update the edited flag and autosave state before a new binding.
-        try await Task.sleep(for: .milliseconds(500))
+        if console.isError {
+            let failures = [DesktopError.window, .focus, .stale, .foreground, .intervened, .permission]
+            let known = failures.firstIndex { $0.localizedDescription == console.status }
+            print("TextEdit failed at fixture step", phrase, "category", known ?? -1, "received", contains(sentence))
+        }
+        try #require(!console.busy && !console.isError)
+        switch phrase {
+        case "Start dictation": try #require(console.draft?.active == true)
+        case "Replace Friday with Monday": try #require(console.draft?.text == "The gate opens Monday.")
+        case "Insert draft": try #require(console.draft == nil && contains(sentence))
+        case "Undo":
+            while .now < deadline && !contains("") { try await Task.sleep(for: .milliseconds(30)) }
+            try #require(contains(""))
+        default: try #require(console.draft?.text == sentence && contains(""))
+        }
     }
+    try #require(approvals == 1)
+    print("Verified TextEdit sequence", i)
 }
