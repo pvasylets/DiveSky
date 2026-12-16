@@ -503,11 +503,23 @@ final class ConsoleModel {
             markFirstAction(startTime, spokenAt: command.spokenAt)
             destination = app
             remaining.removeFirst()
-        } else if case .visit(let url) = actions.first {
+        }
+        var verifiedPage = false
+        if case .visit(let url) = remaining.first {
+            let launched = remaining.count != actions.count
+            if launched {
+                guard SiteNavigation.isBrowserLaunch(actions[0]), let destination,
+                      AppLauncher.browsers.contains(destination.bundle) else { throw DesktopError.stale }
+            }
+            guard remaining.count == 1 || SiteNavigation.verifiedContinuation(Array(remaining)) else {
+                throw DesktopError.stale
+            }
+            try inputGuard.check()
             if actions.last == .surface(.compose), draft?.text.isEmpty == false {
                 throw DesktopError.unsupported("Resume the existing draft or discard it before starting a new one.")
             }
-            let app = try await AppLauncher.visit(url, using: selected)
+            let app = try await AppLauncher.visit(url, using: destination)
+            if launched && app != destination { throw DesktopError.stale }
             chooseAfterOpen(app)
             append("Opened \(url.host ?? "website")", app.name)
             setStatus("Opened in \(app.name).")
@@ -515,10 +527,8 @@ final class ConsoleModel {
             destination = app
             remaining.removeFirst()
             if !remaining.isEmpty {
-                guard SiteNavigation.verifiedContinuation(actions) else {
-                    throw DesktopError.stale
-                }
                 try await desktop.waitForDestination(url, in: app, input: inputGuard)
+                verifiedPage = true
             }
         }
         guard !remaining.isEmpty else { return }
@@ -527,7 +537,7 @@ final class ConsoleModel {
         let measured = measureChanges && remaining.contains(where: \.canMeasureChange)
         let initialOrigin = remaining.count == actions.count ? origin : nil
         let observation = try await workflow.run(remaining, origin: initialOrigin, followUp: command.followUp,
-                                                  measureSince: measured ? command.spokenAt ?? startTime : nil) {
+                                                  verifiedPage: verifiedPage, measureSince: measured ? command.spokenAt ?? startTime : nil) {
             let status = "Search field focused."
             append("Search", status)
             setStatus(status)

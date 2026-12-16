@@ -22,7 +22,7 @@ struct DirectWorkflow {
     let target: DesktopApp
     let inputGuard: InputGuard
 
-    func run(_ actions: ArraySlice<Action>, origin: pid_t?, followUp: Bool,
+    func run(_ actions: ArraySlice<Action>, origin: pid_t?, followUp: Bool, verifiedPage: Bool,
              measureSince: ContinuousClock.Instant?,
              onSearch: () -> Void, dispatch: (Action, pid_t?) async throws -> Void) async throws -> Observation {
         let scrolling: Bool = switch actions.last {
@@ -30,8 +30,9 @@ struct DirectWorkflow {
         default: false
         }
         if followUp && scrolling {
-            try await desktop.validateScrollDocument(target)
-        } else if followUp {
+            try await desktop.validateScrollDocument(target, input: inputGuard)
+        } else if followUp || verifiedPage {
+            // Do not re-pin a different tab after verifying a URL.
             try await desktop.validateWindow(target)
         } else if actions.count > 1 || (actions.first != .inspect && actions.first != .readWindow) {
             try await desktop.pin(target)

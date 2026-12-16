@@ -290,3 +290,31 @@ import Testing
     #expect(draft.hear("Save this as a draft") == .paused)
     #expect(!draft.active)
 }
+
+@Test func browserLaunchAndSearchChainsRespectDestinations() throws {
+    let x = try #require(URL(string: "https://x.com/home"))
+    #expect(IntentRouter.route("Open Safari then open X then start a post") ==
+            .direct([.open("Safari"), .visit(x), .surface(.compose)]))
+    #expect(IntentRouter.route("Open my browser then go to X and scroll down") ==
+            .direct([.open("browser"), .visit(x), .scroll(.down)]))
+    for input in ["Open Mail then open X", "Open Safari then open X then type private",
+                  "Launch Chrome then open X then press Enter", "Open Maps then open Reddit"] {
+        if case .direct = IntentRouter.route(input) { Issue.record("Unchecked transition for \(input)") }
+    }
+    for phrase in ["Search for Seattle in Maps", "Open Maps and search for Seattle", "Search Maps for Seattle"] {
+        #expect(IntentRouter.route(phrase) == .direct([.open("Maps"), .surface(.search), .type("Seattle")]))
+    }
+    #expect(IntentRouter.route("Search Spotify for Quiet Jazz") ==
+            .direct([.open("Spotify"), .navigate(.musicSearch), .type("Quiet Jazz")]))
+    #expect(IntentRouter.route("Type exactly hello into the search field") ==
+            .direct([.type("hello into the search field")]))
+    var draft = Dictation(editor: UUID())
+    #expect(draft.hear("Command mode type new text") == .updated)
+    #expect(draft.active)
+}
+
+@Test func searchFocusExcludesBrowserChrome() {
+    #expect(!TextFocus.isSearch(role: "AXTextField", subrole: "AXSearchField", label: "Address and search bar"))
+    #expect(TextFocus.isSearch(role: "AXComboBox", subrole: nil, label: "What do you want to play?"))
+    #expect(!TextFocus.isSearch(role: "AXTextField", subrole: "AXSecureTextField", label: "Search maps"))
+}

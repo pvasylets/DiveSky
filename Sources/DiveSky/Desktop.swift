@@ -61,7 +61,9 @@ enum TextFocus {
 
     static func isSearch(role: String, subrole: String?, label: String) -> Bool {
         guard allowsTyping(role: role, subrole: subrole) else { return false }
+        guard !EditorPolicy.isLocation(label) else { return false }
         if role == "AXSearchField" || subrole == "AXSearchField" { return true }
+        if SurfaceIntent.search.matches(Control(id: 1, role: role, name: label), host: nil) { return true }
         let words = label.lowercased().split { !$0.isLetter && !$0.isNumber }
         return words.contains { ["search", "find", "поиск", "знайти", "пошук", "szukaj", "найти"].contains($0) }
     }
@@ -134,16 +136,27 @@ actor Desktop {
         scrollDocument = (root, url)
     }
 
-    func validateScrollDocument(_ target: DesktopApp) throws {
-        try checkPermission(target)
-        guard let pinned, let current = identity(target) else { throw DesktopError.stale }
-        if current == pinned, scrollDocument == nil { return }
-        guard let scrollDocument, current.pid == pinned.pid, current.element == pinned.element,
-              current.document == pinned.document,
-              let root = documentRoot(in: current.element, app: AXUIElementCreateApplication(target.id)),
-              root == scrollDocument.element, let url: URL = read(root, kAXURLAttribute),
-              url == scrollDocument.url else { throw DesktopError.stale }
-        self.pinned = current
+    func validateScrollDocument(_ target: DesktopApp, input: InputGuard) async throws {
+        guard let anchor = pinned else { throw DesktopError.stale }
+        guard let saved = scrollDocument else { return try validateWindow(target) }
+        // Lazy loading can briefly remove the center hit or its URL. Only
+        // retry missing observations. A changed identity always ends the turn.
+        for attempt in 0...3 {
+            if attempt > 0 { try await Task.sleep(for: .milliseconds(35)) }
+            try input.check()
+            try checkPermission(target)
+            guard pinned == anchor, let current = identity(target),
+                  current.pid == anchor.pid, current.element == anchor.element,
+                  current.document == anchor.document else { throw DesktopError.stale }
+            guard let root = documentRoot(in: current.element, app: AXUIElementCreateApplication(target.id)) else { continue }
+            guard root == saved.element else { throw DesktopError.stale }
+            guard let url: URL = read(root, kAXURLAttribute) else { continue }
+            guard url == saved.url else { throw DesktopError.stale }
+            pinned = current
+            scrollDocument = saved
+            return
+        }
+        throw DesktopError.stale
     }
 
     var searchField: AXUIElement?
@@ -417,6 +430,7 @@ actor Desktop {
         case .navigate(let navigation):
             let (code, flags) = try navigation.shortcut(in: target.bundle)
             if navigation == .find || navigation == .musicSearch {
+                requestedField = FieldRequest(pid: target.id)
                 focusBeforeSearch = readElement(app, kAXFocusedUIElementAttribute)
                 searchField = nil
             }
@@ -488,8 +502,11 @@ actor Desktop {
                let role: String = read(field, kAXRoleAttribute), TextFocus.roles.contains(role) {
                 let attributes = [kAXTitleAttribute, kAXDescriptionAttribute, kAXPlaceholderValueAttribute]
                 let labels: [String] = attributes.compactMap { read(field, $0) }
-                if TextFocus.isSearch(role: role, subrole: read(field, kAXSubroleAttribute),
-                                      label: labels.joined(separator: " ")) {
+                let subrole: String? = read(field, kAXSubroleAttribute)
+                if !labels.contains(where: EditorPolicy.isLocation),
+                   (labels.isEmpty ? [""] : labels).contains(where: {
+                       TextFocus.isSearch(role: role, subrole: subrole, label: $0)
+                   }) {
                     requestedField = FieldRequest(pid: target.id)
                     requestedField?.verified = field
                     searchField = field

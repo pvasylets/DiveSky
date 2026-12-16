@@ -50,9 +50,12 @@ public struct Dictation: Equatable, Sendable {
                 let addressed = String(suffix.drop(while: { $0.isWhitespace || ",:.".contains($0) }))
                 if addressed.isEmpty { active = false; return .paused }
                 // Bare "command mode" can be the subject of a sentence.
-                // Only a complete local command can leave dictation inline.
+                // Only reversible navigation or stop can leave dictation inline.
                 switch IntentRouter.route(addressed) {
-                case .direct, .stop:
+                case .direct(let actions) where actions.count == 1 && FollowUp(actions[0]) != nil:
+                    active = false
+                    return .command(addressed)
+                case .stop:
                     active = false
                     return .command(addressed)
                 default: return append(raw)

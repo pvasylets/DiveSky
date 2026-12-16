@@ -219,13 +219,14 @@ extension Desktop {
     }
 
     private func matchesSurface(_ intent: SurfaceIntent, entry: Entry, host: String?, url: URL?) -> Bool {
-        if intent.matches(entry.control, host: host, url: url) { return true }
-        guard intent == .search, entry.control.enabled, TextFocus.roles.contains(entry.control.role),
-              !EditorPolicy.isLocation(entry.control.name) else { return false }
+        guard intent == .search else { return intent.matches(entry.control, host: host, url: url) }
+        guard entry.control.enabled, TextFocus.roles.contains(entry.control.role) else { return false }
+        let placeholder: String = read(entry.element, kAXPlaceholderValueAttribute) ?? ""
+        guard !EditorPolicy.isLocation(entry.control.name), !EditorPolicy.isLocation(placeholder) else { return false }
         if let subrole: String = read(entry.element, kAXSubroleAttribute), subrole == "AXSearchField" { return true }
-        guard let placeholder: String = read(entry.element, kAXPlaceholderValueAttribute),
-              !EditorPolicy.isLocation(placeholder) else { return false }
-        return intent.matches(Control(id: entry.control.id, role: entry.control.role, name: placeholder), host: host)
+        let alternate = Control(id: entry.control.id, role: entry.control.role, name: placeholder)
+        return intent.permitsDirect(entry.control, host: host, url: url)
+            || intent.permitsDirect(alternate, host: host, url: url)
     }
 
     /// Instagram presents three navigation links inside Create. Re-find

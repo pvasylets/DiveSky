@@ -7,6 +7,12 @@ public enum SiteNavigation {
                                      "com.operasoftware.OperaAir", "com.microsoft.edgemac", "com.brave.Browser",
                                      "company.thebrowser.Browser", "com.operasoftware.Opera"]
 
+    public static func isBrowserLaunch(_ action: Action) -> Bool {
+        guard case .open(let name) = action else { return false }
+        return ["browser", "web browser", "default browser", "default web browser",
+                "safari", "google chrome", "chrome", "opera air"].contains(name.lowercased())
+    }
+
     private static let named = WholePhrase(#"(x|twitter|linkedin|instagram|reddit|youtube|github|google docs|play 2048)(?: website| site| in (?:the |my )?browser)"#)
     private static let feed = WholePhrase(#"(x|twitter|linkedin|instagram|reddit) (?:home feed|feed|timeline)"#)
 

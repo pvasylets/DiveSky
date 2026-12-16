@@ -9,10 +9,33 @@ enum FieldLanguage {
         options: [.caseInsensitive])
     private static let typeIn = try! NSRegularExpression(pattern: #"^type in (.+)$"#, options: [.caseInsensitive])
 
+    private static let nativeSearch = [
+        WholePhrase(#"(?i)(?:open|launch|start) (?:the )?(spotify|maps)(?: app)?,? (?:and then|then|and) (?:search for|look up|find) (.+)"#),
+        WholePhrase(#"(?i)search (spotify|maps) for (.+)"#)
+    ]
+    private static let trailingApp = WholePhrase(#"(?i)(?:search for|look up|find) (.+) (?:on|in) (spotify|maps)"#)
+
+    static func search(_ phrase: String) -> [Action]? {
+        func steps(_ app: String, _ query: String) -> [Action] {
+            let music = app.lowercased() == "spotify"
+            return [.open(music ? "Spotify" : "Maps"), music ? .navigate(.musicSearch) : .surface(.search), .type(query)]
+        }
+        for rule in nativeSearch {
+            if let app = rule.capture(phrase), let query = rule.capture(phrase, index: 2) {
+                return steps(app, query)
+            }
+        }
+        if let app = trailingApp.capture(phrase, index: 2), let query = trailingApp.capture(phrase) {
+            return steps(app, query)
+        }
+        return nil
+    }
+
     static func actions(_ phrase: String) -> [Action]? {
         let lower = phrase.lowercased()
         guard ["type ", "enter ", "input "].contains(where: lower.hasPrefix),
-              !lower.hasPrefix("type the following "), !lower.hasPrefix("enter text "),
+              !lower.hasPrefix("type the following "), !lower.hasPrefix("type exactly "),
+              !lower.hasPrefix("type the words "), !lower.hasPrefix("enter text "),
               !lower.hasPrefix("input text ") else { return nil }
         if fieldOnly.match(lower.trimmingCharacters(in: CharacterSet(charactersIn: " .!?"))) != nil {
             return [.surface(.search)]

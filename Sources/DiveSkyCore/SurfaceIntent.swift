@@ -39,7 +39,9 @@ public enum SurfaceIntent: String, Sendable, CaseIterable {
         case .compose: ["start a post", "create post", "create a post", "new post", "compose post", "create a new post"]
         case .dictate: []
         case .search: ["search", "search query", "search input", "search field", "search here", "search this site", "search or jump to",
-                       "search reddit", "search youtube", "search maps", "what do you want to play",
+                       "search reddit", "search youtube", "search maps", "search places", "search for a place",
+                       "search for a place or address", "search spotify", "what do you want to play",
+                       "search for songs or artists", "search for artists, songs, or podcasts",
                        "поиск", "пошук", "szukaj", "поиск на карте", "пошук на карті", "пошук на карті та адрес"]
         case .home: ["home", "home feed", "feed", "news feed"]
         case .profile: ["my profile", "profile", "view profile", "your profile"]
@@ -91,7 +93,7 @@ public enum SurfaceIntent: String, Sendable, CaseIterable {
 
     public func matches(_ item: Control, host: String?, url: URL? = nil) -> Bool {
         guard item.enabled else { return false }
-        let label = CommandParser.canonical(item.name).trimmingCharacters(in: CharacterSet(charactersIn: "… ."))
+        let label = CommandParser.canonical(item.name).trimmingCharacters(in: CharacterSet(charactersIn: "… .?"))
         if self == .search {
             guard ["AXTextField", "AXTextArea", "AXSearchField", "AXComboBox"].contains(item.role) else { return false }
             return item.role == "AXSearchField" || labels.contains(label)

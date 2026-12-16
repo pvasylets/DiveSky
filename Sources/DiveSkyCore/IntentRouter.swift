@@ -70,7 +70,8 @@ public enum IntentRouter {
             return .direct(moves)
         }
         let utterance = replyWords(rest)
-        if let route = SiteNavigation.scoped(removing(suffix, from: removing(prefix, from: rest))) {
+        let scoped = removing(suffix, from: removing(prefix, from: rest))
+        if let route = FieldLanguage.search(scoped) ?? SiteNavigation.scoped(scoped) {
             return .direct(route)
         }
         if SurfaceLanguage.parse(utterance) == .surface(.compose) { return .direct([.surface(.compose)]) }
@@ -208,7 +209,12 @@ public enum IntentRouter {
                     case "spotify", "спотифай": activeBundle = "com.spotify.client"
                     default: activeBundle = nil
                     }
-                case .visit: guard result.isEmpty else { return ask }
+                case .visit(let url):
+                    if !result.isEmpty {
+                        guard result.count == 1, SiteNavigation.isBrowserLaunch(result[0]),
+                              url.scheme == "https", url.user == nil, url.password == nil, url.port == nil
+                        else { return ask }
+                    }
                 default: break
                 }
                 result.append(action)
@@ -230,9 +236,11 @@ public enum IntentRouter {
         guard (1...12).contains(result.count) else { return ask }
         // Opening a URL establishes a browser process, but gives no proof
         // that the new tab has committed or that an editable field is safe.
-        if case .visit = result.first, result.count > 1 {
-            guard let bundle, SiteNavigation.browsers.contains(bundle),
-                  SiteNavigation.verifiedContinuation(result) else {
+        let launchesBrowser = SiteNavigation.isBrowserLaunch(result[0])
+        let webSteps = launchesBrowser ? Array(result.dropFirst()) : result
+        if case .visit = webSteps.first, webSteps.count > 1 {
+            guard launchesBrowser || bundle.map(SiteNavigation.browsers.contains) == true,
+                  SiteNavigation.verifiedContinuation(webSteps) else {
                 return .clarify("Select a browser or open the site before the next command.")
             }
         }
