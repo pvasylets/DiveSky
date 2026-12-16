@@ -58,7 +58,7 @@ public struct VoiceTurn: Sendable {
         return requireAddress ? nil : phrase
     }
 
-    private static let stopRequest = WholePhrase(#"(?:(?:hey|wait|okay|ok|no|please|just|can you|could you|would you) ){0,3}(?:stop(?: (?:what(?:ever)? (?:you['’]re|you are) doing|that|this|right there|there|everything|doing (?:it|that|this)|(?:the |this |that |the current )?(?:action|command|scroll|scrolling|movement|task|playback)))?|(?:cancel|abort)(?: (?:the whole thing|that|this|it|everything|(?:the |this |the current )?(?:action|task|operation|command|request)))?|hold (?:on|up|it)(?: (?:for )?(?:a|one) (?:sec|second|moment))?|pause (?:there|that|for a second)|never ?mind(?: that)?)(?: (?:please|now|right now|thanks|immediately)){0,2}"#)
+    private static let stopRequest = WholePhrase(#"(?:(?:hey|wait|okay|ok|no|please|just|can you|could you|would you) ){0,3}(?:stop(?: (?:what(?:ever)? (?:you['’]re|you are) doing|all (?:actions|commands|tasks)|that|this|right there|there|everything|doing (?:it|that|this)|(?:the |this |that |the current )?(?:action|command|scroll|scrolling|movement|task|playback)))?|(?:cancel|abort)(?: (?:the whole thing|that|this|it|everything|(?:the |that |this |the current )?(?:action|task|operation|command|request)))?|hold (?:on|up|it)(?: (?:for )?(?:a|one) (?:sec|second|moment))?|pause (?:there|that|for a second)|never ?mind(?: that)?)(?: (?:please|now|right now|thanks|immediately)){0,2}"#)
 
     public static func isStop(_ text: String) -> Bool {
         let normalized = CommandParser.canonical(text)

@@ -349,3 +349,18 @@ import Testing
         if case .direct = IntentRouter.route(request) { Issue.record("Ambiguous viewport") }
     }
 }
+
+@Test func competingSearchDestinationsRequireClarification() {
+    for phrase in ["Search for robotics on Reddit or on YouTube", "Find tea on Maps or in Spotify",
+                   "Search for trains on GitHub and Reddit"] {
+        guard case .clarify = IntentRouter.route(phrase) else { Issue.record("Competing destinations"); continue }
+    }
+    #expect(IntentRouter.route("Search for apple or pear") == .direct([.surface(.search), .type("apple or pear")]))
+    #expect(IntentRouter.route("Cancel that task") == .stop)
+    #expect(IntentRouter.route("Stop all actions") == .stop)
+    #expect(IntentRouter.route("Reverse the previous scroll", previous: .scroll(.up)) == .followUp(.scroll(.down)))
+    var draft = Dictation(editor: UUID())
+    draft.change(to: "Sample.")
+    #expect(draft.hear("Leave the post as a draft and switch to the next tab") == .command("switch to the next tab"))
+    #expect(!draft.active && draft.text == "Sample.")
+}

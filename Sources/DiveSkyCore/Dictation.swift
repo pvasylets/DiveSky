@@ -28,8 +28,8 @@ public struct Dictation: Equatable, Sendable {
         return .updated
     }
 
-    private static let restore = WholePhrase(#"(?:(?:actually|please),? )?(?:keep|restore|use|put back|bring back|go back to) (?:my |the )?(?:original )?(?:first|1st|opening) (?:sentence|paragraph)(?: as it was| to the original)?"#)
-    private static let leave = WholePhrase(#"(?:leave|save|keep) (?:it|this|that|the post) as (?:a )?draft"#)
+    private static let restore = WholePhrase(#"(?:(?:actually|please),? )?(?:keep|restore|use|put back|bring back|go back to) (?:my |the )?(?:original )?(?:first|1st|opening) (?:sentence|paragraph)(?: as it was| (?:from|to) the original)?"#)
+    private static let leave = WholePhrase(#"(?:leave|save|keep) (?:it|this|that|the post) as (?:a )?draft(?: for now| for later)?(?:,? and (?:then )?(.+))?"#)
     private static let replace = try! NSRegularExpression(pattern: #"^replace (.+?) with (.+)$"#, options: [.caseInsensitive])
     private static let edit = WholePhrase(#"(?:(?:make (?:it|this|that|the post|the draft)(?: sound)?|rewrite (?:it|this|that) to (?:sound|be)) (?:a bit |a little )?(?:more |less )?(?:shorter|concise|casual|formal|friendly|friendlier|professional|natural|conversational|polished|clearer|direct|warmer)(?: and (?:add|include) a question(?: at the end)?)?|(?:add|include) a question(?: at the end)?|fix (?:the |my )?(?:grammar|spelling|punctuation|typos)|shorten (?:this|that|it|the post|the draft))"#)
 
@@ -63,14 +63,14 @@ public struct Dictation: Equatable, Sendable {
             }
         }
         words = words.replacingOccurrences(of: #"^please,? |,? please$"#, with: "", options: .regularExpression)
-        if Self.leave.match(words) != nil { active = false; return .paused }
+        if Self.leave.match(words) != nil && Self.leave.capture(words) == nil { active = false; return .paused }
         if Self.restore.match(words) != nil {
             words = words.contains("paragraph") ? "keep the original first paragraph" : "keep the original first sentence"
         }
         switch words {
         case "new line", "next line", "line break": return change(to: text + "\n")
         case "paragraph", "new paragraph", "next paragraph", "paragraph break": return change(to: text + "\n\n")
-        case "undo the last revision", "let's undo that", "undo the last change", "undo the last thing", "scratch that", "undo that", "undo last edit", "undo", "restore the previous version",
+        case "undo that last edit", "undo the last edit", "undo the last revision", "let's undo that", "undo the last change", "undo the last thing", "scratch that", "undo that", "undo last edit", "undo", "restore the previous version",
              "go back to the previous version", "previous version":
             guard let prior = undo.popLast() else { return .problem("Nothing to undo in this draft.") }
             text = prior
@@ -102,9 +102,7 @@ public struct Dictation: Equatable, Sendable {
         case "": return .unchanged
         default: break
         }
-        let leadIns = ["leave that", "keep that", "save that", "leave it", "leave this", "keep it", "keep this", "save it", "save this"]
-        if let leave = leadIns.map({ $0 + " as a draft and " }).first(where: words.hasPrefix) {
-            let tail = String(words.dropFirst(leave.count))
+        if let tail = Self.leave.capture(words) {
             if case .direct(let actions) = IntentRouter.route(tail), actions.count == 1,
                let action = actions.first {
                 switch action {

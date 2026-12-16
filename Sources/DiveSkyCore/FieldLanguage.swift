@@ -17,8 +17,15 @@ enum FieldLanguage {
 
     // A literal "apple or pear" remains a query. Two competing destinations
     // or a condition on executing the search require clarification.
-    private static let uncertainSearch = WholePhrase(#"(?i)(?:(?:open|launch|start) (?:the )?(?:spotify|maps)(?: app)?,? (?:and then|then|and) )?(?:search|look up|find) .+ (?:unless .+|if (?:you|we|i|it).+|(?:maps|spotify|github|reddit|x|youtube|instagram|linkedin) or (?:maps|spotify|github|reddit|x|youtube|instagram|linkedin))"#)
-    static func ambiguousSearch(_ phrase: String) -> Bool { uncertainSearch.match(phrase) != nil }
+    private static let searchRequest = WholePhrase(#"(?i)(?:(?:open|launch|start) (?:the )?(?:spotify|maps)(?: app)?,? (?:and then|then|and) )?(?:search|look up|find) (.+)"#)
+    static func ambiguousSearch(_ phrase: String) -> Bool {
+        guard let request = searchRequest.capture(phrase) else { return false }
+        let words = Set(request.lowercased().split { !$0.isLetter })
+        if !words.isDisjoint(with: ["unless", "if"]) { return true }
+        let sites: Set<Substring> = ["spotify", "maps", "reddit", "x", "twitter", "youtube", "instagram", "github", "linkedin"]
+        return words.intersection(sites).count > 1 &&
+            !words.isDisjoint(with: ["or", "and", "instead", "but", "not", "versus"])
+    }
 
     static func search(_ phrase: String) -> [Action]? {
         func steps(_ app: String, _ query: String) -> [Action] {
