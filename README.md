@@ -26,7 +26,7 @@ This launches `dist/DiveSky.app`. The build uses ad hoc signing by default. To r
 2. Select **Speak**, allow Microphone and Speech Recognition and say “Computer, open 2048”. Keep the game in front. Say “Computer, move right”, pause, then “Computer, move down”.
 3. Say “Stop” or press **⇧⌘.** to stop listening and cancel pending work. **⌥⌘.** starts a voice session targeting the frontmost app, or ends the active session.
 
-Speech requires on-device recognition assets for your chosen language. In a quiet room you can switch off **Require “Computer” before each spoken command** for the session, as in the recording. Direct commands execute immediately. Nearby speech or audio can trigger them. Stop before entering credentials or changing tasks.
+Speech requires on-device recognition assets for your chosen language. In a quiet room you can switch off **Require “Computer” before each spoken command** for the session, as in the recording. Many direct commands execute immediately. Editing shortcuts and relative clicks can ask for confirmation. Nearby speech or audio can trigger them. Stop before entering credentials or changing tasks.
 
 To try typing, search and interrupted commands without a personal account, run `./script/practice.sh` and follow the [six-step exercise](CONTRIBUTING.md#practice-without-an-account).
 
@@ -39,7 +39,10 @@ Type these phrases first. In a voice session, add “Computer” or “Комп�
 | “Could you open GitHub?” · “Перейди в инстаграм” | Opens a new page in the selected supported browser or the default browser. |
 | “Open release v0.1.1 for DiveSky” | Opens a specific GitHub release. Try “Show releases for owner/repo” for other projects. |
 | “Покажи следующую неделю” · “Back to today” | Uses Calendar’s week view and date shortcuts. |
-| “Scroll down a bit” · “А теперь обратно” | Scrolls a page and reverses the direction on the same target. |
+| “Scroll down a bit” · “А теперь обратно” | Scrolls a short distance and reverses it on the same target. |
+| “Scroll down 300 pixels twice” · “Another 90 pixels” | Requests two measured scrolls, then reuses the direction. |
+| “Click the button next to Search” | Looks for a single nearby button, shows its name and waits for approval. |
+| “Highlight all of this text” · “Copy what I selected” | Uses named Mac shortcuts. Review the copy before it runs. |
 | “Find DiveSky on this page” · “Найди в окне DiveSky” | Opens Find and inserts the literal term only after verifying a change to a search field. No Return key is sent. |
 | “Open Spotify then search” | Requests quick search. If DiveSky cannot confirm focus, it stops before the next step. |
 | “Show controls” · “Click the button Continue” | Matches an enabled control by name and optional role (button, link or field). A partial label requires review. |
@@ -49,6 +52,8 @@ Type these phrases first. In a voice session, add “Computer” or “Комп�
 When a single click request matches two to six controls, DiveSky shows a numbered list. Say “the second one” or “вторую” within 30 seconds. Review the full label and target app before selecting **Allow once**. The number refers to the displayed list, separate from control IDs like `#12`.
 
 A sequence can contain up to 12 steps. Use “then” or “затем” between steps. Open a website separately and check the loaded tab before the next request. “Again” and “обратно” use up to 30 seconds of recent navigation context. Clicking and typing cannot be repeated by reference. Change the console size with **⌥⌘1** and **⌥⌘2**.
+
+For a model-free session, turn on **Settings → Direct commands only**. Unrecognized tasks stop before planning. The [language guide](docs/language.md) covers English phrase patterns, semantic navigation, context and limits.
 
 ## Choose a model for other requests
 
@@ -77,6 +82,7 @@ Support varies by app. A successful input dispatch does not prove that the inten
 ```sh
 swift test
 swift run -c release divesky-bench
+swift run -c release divesky-bench --language
 ./script/build_and_run.sh --verify
 # Optional real model tests with a running local server
 DIVESKY_TEXT_MODEL=qwen3-vl:2b DIVESKY_VISION_MODEL=qwen3-vl:2b swift test

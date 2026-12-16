@@ -1,0 +1,76 @@
+# Conversational English. Exact steps including payloads, separated with ' | '.
+Scroll down	I'd like to see what comes next in the feed
+Scroll down	Keep scrolling
+Scroll down	Can I see a few more posts?
+Scroll up	Would you mind scrolling back up for me?
+Scroll down a little	Could you nudge the page down?
+Scroll up a little	Scroll up just a hair, please
+Scroll down a little	A tiny bit lower, please.
+Scroll down a little	Let's move a tad farther down
+Scroll up half a page	Back up half a page
+Scroll down half a page	Half a page down, please
+Scroll up 135 px	Take me up one hundred and thirty-five pixels
+Scroll down | Scroll down	Scroll two full pages down
+Go to top	Go right back to the top of the page
+Go to bottom	I want to see the very end of this page
+Go to top	Can you get me back to the beginning?
+Go to bottom	All the way down please
+Show controls	Can you tell me what I can click on here?
+Show controls	Show me what's clickable on this page
+Show controls	What buttons do I have here?
+Read window text	Could you read me what's in this window?
+Read window text	Read what's currently visible on my screen
+Open Notes	Get me into Notes
+Open Calendar	Bring my Calendar to the front
+Open Spotify	Switch over to Spotify for me
+Open Safari	I'd like to go back to Safari
+Open Visual Studio Code	Can you launch Visual Studio Code?
+Open Calendar | Day view | Go to today | Next calendar period	Show me my schedule for tomorrow
+Open Calendar | Week view | Go to today | Next calendar period	Let's look at next week on my calendar
+Open Calendar | Month view | Go to today | Previous calendar period	Show last month's calendar
+Open Calendar | Week view | Go to today | Next calendar period | Next calendar period	Take me two weeks ahead in Calendar
+Open Spotify | Open Spotify search	Open up Spotify's search
+Next tab	Go over one tab to the right
+Previous tab	Switch me to the tab just to the left
+Next tab	Can you take me to the next browser tab?
+New tab	Let's get a new tab going
+Reopen tab	Bring back that tab I just closed
+Reload page	Reload the page I'm looking at
+Focus address bar	Put my cursor in the URL bar
+Zoom in	Make the text a bit larger please
+Reset zoom	Put the zoom back to normal
+Copy	Could you copy what I've selected?
+Paste	Paste what I just copied right here
+Undo	Take back my last change
+Redo	Redo what I just undid
+Select all	Highlight all of this text
+Start of line	Get me to the start of this line
+End of line	Move the cursor to the end of the line
+Next word	Move the cursor one word forward
+Find in window | type John and Mary	Search for John and Mary on this page
+Find in window | type 5%	Look for 5% in this window
+press the button above Search	Activate the button above Search
+press the field named City	Focus the field named City
+type OK, then stop.	Would you type OK, then stop.
+Press down | Press left | Press up | Press right	Down left up right
+Press escape	Could you hit the escape key?
+Press enter	Press return for me
+clarify	Scroll down, no, I meant up
+clarify	Don't open Notes, open Safari instead
+clarify	Click the second button
+clarify	Click “Cancel” then press enter
+clarify	Don't click anything
+clarify	Click Save if the file is ready
+clarify	Scroll one hundred thousand pixels down
+clarify	Press command option delete
+plan	Where do I find the search box?
+plan	How do I undo that?
+plan	What's different between these two tabs?
+plan	Explain the numbers on this screen
+plan	Can you summarize the page before I click?
+plan	Can you write a short thank you?
+plan	Open the message from Sam about Tuesday
+plan	Show me which of these tabs contains an invoice
+plan	Which of these buttons should I use?
+plan	Can you tell me why it failed?
+stop	Stop now

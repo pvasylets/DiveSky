@@ -1,6 +1,28 @@
 # Verification
 
-## Current development branch
+## Local language checks
+
+Run `swift run -c release divesky-bench --language` from the checkout. The command evaluates the router without launching apps or contacting a model. CI checks the expected route for each case. The results below come from the same fixtures applied to both router versions.
+
+| Decision on this development corpus | Earlier router at `0c5fc96` | Current source |
+| --- | ---: | ---: |
+| Expected direct action sequence | 5,434 / 46,736 | 46,736 / 46,736 |
+| Incorrect direct sequence within those requests | 3,400 | 0 |
+| Unexpected direct action on stop, clarification or planner cases | 183 / 2,245 | 0 / 2,245 |
+
+The corpus targets gaps identified during development. It contains 119 multilingual requests, 75 additional conversational English requests and 48,787 unique generated English strings after removing overlaps. The latter include 1,152 two-step combinations and 1,386 rejection cases. The additional 75 requests initially scored 47/75, then 75/75 after tuning. These are regression results. Template variants share vocabulary, many differ only by a slot or a polite prefix, and examples informed the implementation. They cannot establish accuracy on unseen speech.
+
+A release run on one Apple silicon Mac measured 0.081 ms median and 0.120 ms p95 for routing generated text. This excludes speech, app activation, Accessibility, model inference, approval and rendering. The earlier router took 0.043 ms median and 0.060 ms p95 on this set, often returning early without resolving the task. The [language guide](language.md) describes the checks and limits. A parsed control name alone does not establish that the target exists.
+
+In a separate typed check with **Direct commands only** enabled, Practice showed the following results.
+
+- “Click the button next to Search” proposed Find. After approval, the Search field received focus.
+- “Could you summarize the page for me?” stopped at the disabled planner.
+- “Could you type Move left, then press Return.” inserted the entire phrase literally. “Highlight all of this text” followed by “Insert text: Ready” left exactly `Ready`. Individual first-dispatch readings were 54, 38 and 31 ms respectively.
+
+The checks used synthetic data. No microphone or remote API was used for this run.
+
+## Earlier application checks
 
 The following checks used typed commands on one Apple silicon Mac. The voice demo and speech measurements below belong to the earlier preview.
 

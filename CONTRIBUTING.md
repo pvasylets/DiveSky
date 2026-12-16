@@ -6,7 +6,7 @@ Start with the [build instructions](README.md#build-and-run). Pick one task with
 
 | Change | Entry points |
 | --- | --- |
-| New phrasing | `Sources/DiveSkyCore/IntentRouter.swift`, `PhraseBook.swift`, `Tests/DiveSkyTests/IntentTests.swift` |
+| New phrasing | [Language guide](docs/language.md#add-coverage), `EnglishPatterns.swift`, `NavigationClassifier.swift`, `Tests/Language/` |
 | App shortcut | `Sources/DiveSkyCore/Navigation.swift`, `Sources/DiveSky/NavigationShortcut.swift` |
 | Target selection and dispatch | `AppLauncher.swift`, `Desktop.swift`, `DirectWorkflow.swift` |
 | Provider or review policy | `PlanRunner.swift`, `ReviewGate.swift`, `LocalPlanner.swift` |
@@ -38,6 +38,7 @@ If you rebuild Practice, quit the running copy first and select the new process 
 ```sh
 swift test
 swift run -c release divesky-bench
+swift run -c release divesky-bench --language
 ./script/build_and_run.sh --verify
 ```
 

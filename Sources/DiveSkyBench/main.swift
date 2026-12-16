@@ -1,6 +1,11 @@
 import DiveSkyCore
 import Foundation
 
+if CommandLine.arguments.contains("--language") {
+    var evaluation = LanguageEvaluation()
+    exit(try evaluation.run() ? 0 : 1)
+}
+
 let controls = (1...120).map { Control(id: $0, role: "AXButton", name: "Action \($0)") }
 let clock = ContinuousClock()
 var samples: [Double] = []

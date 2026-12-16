@@ -1,0 +1,120 @@
+# Expected action labels and hand-written requests. No runtime input.
+Scroll down | Scroll down	Scroll down twice
+Scroll down 300 px	Scroll down 300 pixels
+Scroll down a little	Keep going a little further down
+Scroll down	Show me what's further below
+Scroll down	Let's see more content
+Scroll down a little	Move the page a little lower
+Scroll down	Take me further down the page
+Scroll up half a page	Go back up half a page
+Scroll up	Scroll towards the top a page
+Scroll up	Let me see what's higher up
+Go to top	Bring me all the way back to the top
+Go to bottom	Jump straight to the end of this list
+Next tab	Go one tab to the right
+Previous tab	Can we switch to the tab on the left?
+Next tab	Take me to the following tab
+Show controls	Which buttons can I click?
+Read window text	Read what's on my screen
+Open github.com	Bring up Git Hub for me
+Open x.com	Let's open Twitter
+Open Calendar | Week view | Go to today | Next calendar period	Open my calendar to next week
+Open Calendar | Day view | Go to today | Next calendar period	Show me tomorrow in Calendar
+Open Calendar | Week view | Go to today	Show my calendar for this week
+Open Spotify | Open Spotify search	Take me to search in Spotify
+New tab	Open a fresh tab
+Reload page	Could you refresh this page?
+Focus address bar	Take me to the address bar
+Zoom in	Make this page bigger
+Zoom out	Zoom out a notch
+Reset zoom	Go back to actual size
+Select all	Select everything here
+Copy	Press command C
+Undo	Undo my last edit
+Find in window | Type 7 characters	Find DiveSky on the page
+Press escape	Hit escape
+Press enter	Press the return key
+Press right | Press right | Press right	Go right three times
+Scroll down | Go to top	Scroll down and then return to the top
+Scroll down	Let's keep looking further down
+Scroll down	Move further along the feed
+Scroll down	Let me see the next few posts
+Scroll up a little	Can you take me up just a little bit?
+Scroll down	Покажи что там дальше
+Scroll down	Дай посмотреть следующие посты
+Scroll down a little	Давай ещё чуть-чуть пониже
+Scroll up a little	Можно немного повыше?
+Scroll down 450 px	Прокрути страницу на 450 пикселей вниз
+Scroll down | Scroll down	Листни вниз два раза
+Scroll up half a page	Подними на полстраницы вверх
+Go to top	Давай вернёмся в самое начало ленты
+Go to bottom	Сразу в самый конец страницы
+Next tab	Давай на соседнюю вкладку справа
+Previous tab	Покажи вкладку слева
+Next tab	Перейди на следующую вкладку
+Show controls	Какие тут есть кнопки?
+Read window text	Прочитай, что сейчас на экране
+Open github.com	Открой мне, пожалуйста, гитхаб
+Open www.instagram.com	Зайди в инсту
+Open www.linkedin.com	Перейди в линкедин
+Open Calendar | Week view | Go to today | Next calendar period	Открой календарь на следующей неделе
+Open Calendar | Day view | Go to today | Next calendar period	Покажи в календаре завтрашний день
+Open Calendar | Month view | Go to today | Previous calendar period	Открой прошлый месяц в календаре
+Open Spotify | Open Spotify search	Перейди в поиск в Спотифае
+New tab	Открой новую вкладку
+Reload page	Обнови страницу
+Focus address bar	Перейди к адресной строке
+Zoom in	Сделай страницу покрупнее
+Zoom out	Уменьши масштаб
+Reset zoom	Верни обычный масштаб
+Select all	Выдели весь текст
+Copy	Скопируй выделенное
+Undo	Отмени последнее действие
+Find in window | Type 7 characters	Найди на этой странице «DiveSky»
+Press escape	Нажми эскейп
+Press enter	Нажми клавишу ввод
+Press right | Press right | Press right	Три раза вправо
+Scroll down | Go to top	Пролистай вниз, а потом в начало страницы
+Scroll down	Листай дальше
+Scroll down	Покажи следующую порцию постов
+Scroll up	Можно выше по странице
+Scroll up a little	Сдвинь страницу чуть выше
+Scroll down	Przewiń w dół
+Scroll down	Pokaż mi kolejne posty
+Scroll down a little	Trochę niżej proszę
+Scroll up a little	Możesz trochę wyżej?
+Scroll down 300 px	Przewiń stronę w dół o 300 pikseli
+Scroll down | Scroll down	Przewiń w dół dwa razy
+Scroll up half a page	Przewiń w górę o pół strony
+Go to top	Wróć na samą górę strony
+Go to bottom	Przejdź do końca listy
+Next tab	Przełącz na następną kartę
+Previous tab	Pokaż poprzednią kartę
+Next tab	Otwórz kartę po prawej
+Show controls	Pokaż dostępne przyciski
+Read window text	Przeczytaj tekst na ekranie
+Open github.com	Otwórz GitHub
+Open www.instagram.com	Wejdź na Instagram
+Open www.linkedin.com	Przejdź do LinkedIn
+Open Calendar | Week view | Go to today | Next calendar period	Pokaż następny tydzień w kalendarzu
+Open Calendar | Day view | Go to today | Next calendar period	Pokaż jutro
+Open Calendar | Month view | Go to today | Previous calendar period	Przejdź do poprzedniego miesiąca
+Open Spotify | Open Spotify search	Otwórz wyszukiwanie w Spotify
+New tab	Otwórz nową kartę
+Reload page	Odśwież stronę
+Focus address bar	Przejdź do paska adresu
+Zoom in	Powiększ stronę
+Zoom out	Pomniejsz widok
+Reset zoom	Przywróć domyślny rozmiar
+Select all	Zaznacz wszystko
+Copy	Skopiuj zaznaczenie
+Undo	Cofnij ostatnią zmianę
+Find in window | Type 7 characters	Znajdź na stronie DiveSky
+Press escape	Naciśnij Escape
+Press enter	Wciśnij Enter
+Press right | Press right | Press right	W prawo trzy razy
+Scroll down | Go to top	Przewiń w dół, a potem na początek strony
+Scroll down	Pokaż więcej treści
+Scroll down	Chcę zobaczyć więcej postów
+Scroll up	Wyżej na stronie
+Scroll up a little	Troszkę w górę
