@@ -23,3 +23,6 @@ jobs:
       - if: always() && !cancelled()
         timeout-minutes: 3
         run: DIVESKY_TEXTEDIT_CI=1 swift test --skip-build --filter textEditReceivingState
+      - if: always() && !cancelled()
+        timeout-minutes: 2
+        run: DIVESKY_SAFARI_CI=1 swift test --skip-build --filter safariReceivingState

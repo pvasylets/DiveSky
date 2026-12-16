@@ -38,10 +38,6 @@ import Testing
         try #require(received, "Missing receiving state for \(label)")
     }
     try await verify("launch") { app.isActive && matches(kAXFocusedWindowAttribute, kAXTitleAttribute, "DiveSky Practice") }
-    try await verify("editable launch focus") {
-        matches(kAXFocusedUIElementAttribute, kAXRoleAttribute, "AXTextArea") ||
-        matches(kAXFocusedUIElementAttribute, kAXRoleAttribute, "AXTextField")
-    }
     func run(_ phrase: String, cancel: Bool = false) async throws {
         try #require(app.isActive && console.target == target && !console.busy)
         console.input = phrase
@@ -63,6 +59,11 @@ import Testing
             print("Practice action rejected, category", category ?? -1)
         }
         if cancel { try #require(reviewed) }
+    }
+    try await run("Click Draft editor")
+    try await verify("explicit draft focus") {
+        matches(kAXFocusedUIElementAttribute, kAXRoleAttribute, "AXTextArea") ||
+        matches(kAXFocusedUIElementAttribute, kAXRoleAttribute, "AXTextField")
     }
     for i in 1...5 {
         let initial = "DiveSky Practice"
@@ -97,21 +98,8 @@ import Testing
     let chrome = URL(fileURLWithPath: "/Applications/Google Chrome.app")
     try #require(FileManager.default.fileExists(atPath: chrome.path))
     try #require(NSRunningApplication.runningApplications(withBundleIdentifier: "com.google.Chrome").isEmpty)
-    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
-    let page = directory.appendingPathComponent("trial.html")
-    try """
-    <!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
-    <title>Trial Ready</title><style>body{height:9000px}</style>
-    <p>Isolated navigation practice</p>
-    <script>
-    let keys=0;
-    addEventListener("scroll",()=>{document.title=scrollY>0?"Trial Moved":"Trial Home"});
-    addEventListener("keydown",event=>{
-      if(event.key==="ArrowRight"){event.preventDefault();document.title="Trial Key "+(++keys)}
-    });
-    </script>
-    """.write(to: page, atomically: true, encoding: .utf8)
+    let page = try navigationFixture()
+    let directory = page.deletingLastPathComponent()
     let process = Process()
     process.executableURL = chrome.appendingPathComponent("Contents/MacOS/Google Chrome")
     process.standardOutput = FileHandle.nullDevice
@@ -134,6 +122,42 @@ import Testing
     }
     let app = try #require(launched)
     _ = app.activate()
+    try await checkNavigation(app)
+}
+
+@Test(.enabled(if: ProcessInfo.processInfo.environment["DIVESKY_SAFARI_CI"] == "1"))
+@MainActor func safariReceivingState() async throws {
+    try #require(ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true")
+    try #require(AXIsProcessTrusted())
+    try #require(NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.Safari").isEmpty)
+    let page = try navigationFixture()
+    let app = try await NSWorkspace.shared.open([page],
+        withApplicationAt: URL(fileURLWithPath: "/Applications/Safari.app"), configuration: NSWorkspace.OpenConfiguration())
+    try #require(app.bundleIdentifier == "com.apple.Safari")
+    defer { app.terminate() }
+    try await checkNavigation(app)
+}
+
+private func navigationFixture() throws -> URL {
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+    let page = directory.appendingPathComponent("trial.html")
+    try """
+    <!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+    <title>Trial Ready</title><style>body{height:9000px}</style>
+    <p>Isolated navigation practice</p>
+    <script>
+    let keys=0;
+    addEventListener("scroll",()=>{document.title=scrollY>0?"Trial Moved":"Trial Home"});
+    addEventListener("keydown",event=>{
+      if(event.key==="ArrowRight"){event.preventDefault();document.title="Trial Key "+(++keys)}
+    });
+    </script>
+    """.write(to: page, atomically: true, encoding: .utf8)
+    return page
+}
+
+@MainActor private func checkNavigation(_ app: NSRunningApplication) async throws {
     let target = try #require(DesktopApp(app))
     let desktop = Desktop()
     let console = ConsoleModel()
@@ -153,6 +177,7 @@ import Testing
                                   ("Press right arrow", "Trial Key \(3*i-2)"),
                                   ("Press right arrow", "Trial Key \(3*i-1)"),
                                   ("Press right arrow", "Trial Key \(3*i)")] {
+            try await waitForTitle("Trial ")
             try #require(app.isActive && console.target == target)
             let start = ContinuousClock.now
             console.input = command
@@ -166,10 +191,10 @@ import Testing
             if console.isError {
                 let category = [DesktopError.window, .focus, .stale, .foreground, .intervened, .permission]
                     .firstIndex { $0.localizedDescription == console.status }
-                print("Chrome action rejected, category", category ?? -1)
+                print("Browser action rejected, category", category ?? -1)
             }
             try await waitForTitle(marker)
-            print("Chrome marker", marker, "observed after", start.duration(to: .now))
+            print(target.bundle, "marker", marker, "observed after", start.duration(to: .now))
         }
     }
 }
@@ -235,6 +260,11 @@ import Testing
                 }
                 try await Task.sleep(for: .milliseconds(15))
             }
+            if console.isError {
+                let failures = [DesktopError.window, .focus, .stale, .foreground, .intervened, .permission]
+                let known = failures.firstIndex { $0.localizedDescription == console.status }
+                print("TextEdit failed at fixture step", phrase, "category", known ?? -1, "received", contains(sentence))
+            }
             try #require(!console.busy && !console.isError)
             switch phrase {
             case "Start dictation": try #require(console.draft?.active == true)
@@ -248,5 +278,7 @@ import Testing
         }
         try #require(approvals == 1)
         print("Verified TextEdit sequence", i)
+        // Let TextEdit update the edited flag and autosave state before a new binding.
+        try await Task.sleep(for: .milliseconds(500))
     }
 }
