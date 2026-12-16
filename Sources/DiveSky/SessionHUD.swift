@@ -13,6 +13,7 @@ final class SessionHUD {
         guard window == nil else { return }
         let panel = create(model: model)
         panel.contentView?.layoutSubtreeIfNeeded()
+        panel.displayIfNeeded()
         // Resolve SwiftUI text and symbol resources before the first call.
         // This offscreen view is never attached to a visible window.
         let preview = ThinkingIndicator(request: ModelRequest(provider: .apple, image: false), suppressMotion: true)
