@@ -7,6 +7,14 @@ final class SessionHUD {
 
     private var delay: Task<Void, Never>?
 
+    /// Construct the nonactivating panel when connecting the console,
+    /// without ordering it onscreen or starting any provider request.
+    func prepare(model: ConsoleModel) {
+        guard window == nil else { return }
+        let panel = create(model: model)
+        panel.contentView?.layoutSubtreeIfNeeded()
+    }
+
     func update(model: ConsoleModel) {
         delay?.cancel()
         guard model.showHUD else {

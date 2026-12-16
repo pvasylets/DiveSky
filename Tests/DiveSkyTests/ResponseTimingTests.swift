@@ -84,7 +84,9 @@ import Testing
         }
     }
     #expect(count == 0)
-    for (name, samples) in [("offscreen thinking", rendering), ("Stop callback", stopped),
+    print("First offscreen draw ms", try #require(rendering.first))
+    for (name, samples) in [("offscreen thinking", rendering),
+                            ("subsequent offscreen draws", Array(rendering.dropFirst())), ("Stop callback", stopped),
                             ("recognized Stop", recognized), ("suspended planner", model),
                             ("between actions", sequence), ("pending review", review)] {
         print(name, "n", samples.count, "p95 ms", try #require(Timing.percentile(0.95, samples)),

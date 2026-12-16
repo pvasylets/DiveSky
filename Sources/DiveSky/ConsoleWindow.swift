@@ -69,7 +69,7 @@ struct ConsoleWindow: View {
         .sheet(isPresented: $showSettings) { settings }
         .onAppear(perform: connect)
         .onExitCommand {
-            if model.busy || model.voiceSession { model.stop() }
+            if model.showHUD || model.settings.checking { model.stop() }
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             model.refresh()
@@ -149,7 +149,7 @@ struct ConsoleWindow: View {
                 .tint(model.voiceSession ? .red : nil)
                 .disabled(model.busy && !model.voiceSession)
                 Spacer(minLength: 2)
-                if model.busy {
+                if model.busy || model.settings.checking {
                     Button(action: model.stop) { Label("Stop", systemImage: "stop.fill") }
                         .buttonStyle(.glass)
                 }
@@ -495,7 +495,7 @@ struct ConsoleWindow: View {
         }
         hotKey.action = { [weak model] in
             guard let model else { return }
-            if model.busy || model.voiceSession {
+            if model.showHUD || model.settings.checking {
                 model.stop()
             } else {
                 model.chooseFrontmost(NSWorkspace.shared.frontmostApplication)
@@ -513,6 +513,7 @@ struct ConsoleWindow: View {
         model.sessionChanged = { [weak model, weak hud] in
             if let model { hud?.update(model: model) }
         }
+        hud.prepare(model: model)
         hud.update(model: model)
     }
 }
