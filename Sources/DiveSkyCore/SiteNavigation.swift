@@ -44,7 +44,8 @@ public enum SiteNavigation {
                SurfaceLanguage.parse(CommandLanguage.normalize(CommandParser.canonical(request))) == .surface(.compose) {
                 return [.visit(home), .surface(.compose)]
             }
-            if let verb = ["search for ", "look up "].first(where: request.lowercased().hasPrefix) {
+            let verbs = name == "youtube" ? ["search for ", "look up ", "find videos about ", "find videos on "] : ["search for ", "look up "]
+            if let verb = verbs.first(where: request.lowercased().hasPrefix) {
                 let query = String(request.dropFirst(verb.count))
                 if !query.isEmpty { return [.visit(home), .surface(.search), .type(query)] }
             }

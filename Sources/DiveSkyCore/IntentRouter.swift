@@ -14,9 +14,9 @@ public enum Route: Equatable, Sendable {
 public enum IntentRouter {
     private static let separator = expression(#",?\s+(?:(?:and )?then|(?:и )?(?:затем|потом)|а потом|а дальше|(?:a |i )?(?:potem|następnie|nastepnie)|(?:and|и|i)(?= (?:scroll |go |open |switch |click |type |press |show |нажми |прокрути |открой |введи |покажи |вернись |przewiń |otwórz |kliknij |wpisz )))\s+"#)
     private static let prefix = expression(#"^(?:(?:actually|um|uh|well|please|okay|ok|hey|all right|alright|now|just|kindly|could you help me|can you help me|would you kindly|would it be possible to|would you be able to|do me a favor and|i need to|i wanna|go ahead and|could we|would you please|could you(?: please)?|would you(?: mind)?|can you|can we|will you|let['’]s|i['’]d like you to|i would like you to|i would like to|i['’]d like to|i want to|i need you to|пожалуйста|давай|можешь(?: ли ты)?|можно|а теперь|теперь|хочу|не мог бы ты|давай-ка|будь добр|мне нужно|proszę|prosze|możesz|mozesz|czy możesz|czy mozesz|chcę|chce|a teraz|teraz),?\s+)+"#)
-    private static let suffix = expression(#"(?:,?\s+(?:please|for me|right now|thanks|пожалуйста|proszę|prosze))?[.!?, ]+$|,?\s+(?:please|for me|right now|thanks|пожалуйста|proszę|prosze)$"#)
+    private static let suffix = expression(#"(?:,?\s+(?:for me,? please|please,? for me|please|for me|right now|thanks|пожалуйста|proszę|prosze))?[.!?, ]+$|,?\s+(?:for me,? please|please,? for me|please|for me|right now|thanks|пожалуйста|proszę|prosze)$"#)
     private static let ambiguous = expression(#"(?:^|[\s,])(?:or|или|либо|не|нет|ни|don['’]t|dont|not|never|instead of|кроме|кроме как|nie|nigdy|albo|lub|czy|bez|except|unless|if|если|jesli|without|neither|nor|no|cannot|can't|shouldn't|but|но|ale)(?:[\s,]|$)"#)
-    private static let launch = expression(#"^(?:open(?: up)?|firing up|launch|start(?: up)?|navigate to|visit|browse to|go over to|go back to|get me into|switch over to|jump to|bring up|bring back|load|fire up|show(?: me)?|take me to|switch to|go to|открой(?:-ка)?|открыть|покажи(?:-ка)?|показать|запусти|запустить|перейди (?:в|на)|переключись на|переключись в|зайди (?:в|на)|посмотреть|otw[oó]rz|uruchom|poka[zż]|prze[j]?d[zź] (?:do|na)|wejd[zź] (?:do|na)|odpal|bring me to|pull up|head to|head over to)(?:\s+(?:my|the|мне|мой|mi))?(?:,? пожалуйста,?)?\s+"#)
+    private static let launch = expression(#"^(?:open(?: up)?|firing up|launch|start(?: up)?|navigate to|visit|browse to|go over to|go back to|get me into|switch over to|jump to|bring up|bring back|take me over to|load|fire up|show(?: me)?|take me to|switch to|go to|открой(?:-ка)?|открыть|покажи(?:-ка)?|показать|запусти|запустить|перейди (?:в|на)|переключись на|переключись в|зайди (?:в|на)|посмотреть|otw[oó]rz|uruchom|poka[zż]|prze[j]?d[zź] (?:do|na)|wejd[zź] (?:do|na)|odpal|bring me to|pull up|head to|head over to)(?:\s+(?:my|the|мне|мой|mi))?(?:,? пожалуйста,?)?\s+"#)
     private static let blankDocument = WholePhrase(#"(?:open|launch|start) (notes|textedit|text edit),? (?:and then|then|and) (?:open|make|create|start) (?:a )?(?:new|blank) (note|document)"#)
     private static let foreground = expression(#"^(?:bring|move|send|switch) (?:my |the )?(.+?) to (?:the )?(?:front|foreground)$"#)
     private static let unnamed = WholePhrase(#"(?:click|tap|нажми|кликни|kliknij|press|activate|hit|choose|select|focus|push)(?: on| на| w)?(?: the)?(?: first| second| third| last| next| previous| правую| левую)? (?:link|button|field|text field|text box|option|кнопку|ссылку|поле|это|it|that|there|przycisk|pole|to)"#)
@@ -34,7 +34,7 @@ public enum IntentRouter {
     }
 
     private static let correction = WholePhrase(#"(?:(?:sorry|oops|actually|no|wait),? )?(?:(?:i meant(?: to say)?|make that|i mean) (.+?)|use (.+?) instead)"#)
-    private static let vagueReference = WholePhrase(#"(?:(?:open|click|tap|press|select|choose|switch to) (?:on )?(?:that|this|the) (?:other |same |previous |next )?one|(?:go|take me|switch) there(?: instead)?)"#)
+    private static let vagueReference = WholePhrase(#"(?:(?:open(?: up)?|launch|start|show|go to|click|tap|press|select|choose|switch to) (?:on )?(?:that |this |the |either |another )?(?:other |same |previous |next )?one(?: on (?:the )?(?:left|right)| from before)?|(?:go|take me|switch) there(?: instead)?)"#)
     private static let clickChoice = WholePhrase(#"(?:click|tap|press)(?: on)? (?:the )?((?:first|second|third|fourth|fifth|sixth) (?:one|match|option|result|item))"#)
     private static let relativeChoice = WholePhrase(#"(?:(?:go with|take|pick|choose|select|i was thinking of|i meant|make it) )?(?:the )?(?:(?:option|result|item|choice) )?(?:number )?(one|two|three|four|five|six|first|second|third|fourth|fifth|sixth)(?: (?:item|one|option|choice|result|match|link))?"#)
 
@@ -78,7 +78,7 @@ public enum IntentRouter {
            (app == "notes") == (kind == "note") {
             return .direct([.open(app == "notes" ? "Notes" : "TextEdit"), .key(.newDocument)])
         }
-        if FieldLanguage.ambiguousSearch(scoped) { return ask }
+        if match(pageQuery, in: scoped) == nil, FieldLanguage.ambiguousSearch(scoped) { return ask }
         if let route = FieldLanguage.search(scoped) ?? SiteNavigation.scoped(scoped) {
             return .direct(route)
         }
@@ -140,6 +140,7 @@ public enum IntentRouter {
             let cleaned = repairDestination(NamedTarget.reorder(original), spoken: spoken)
             let words = CommandLanguage.normalize(CommandParser.canonical(cleaned))
             guard let syntax = commandSyntax(words), match(ambiguous, in: syntax) == nil else { return ask }
+            if vagueReference.match(words) != nil { return ask }
             if words == "click the tab" || words == "click on the tab" || unnamed.match(words) != nil { return .clarify("Which control? Include its visible name.") }
 
             let actions: [Action]

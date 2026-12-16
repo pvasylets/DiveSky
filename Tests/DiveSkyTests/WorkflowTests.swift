@@ -374,3 +374,16 @@ import Testing
     #expect(IntentRouter.route("Scroll right down to the bottom") == .direct([.navigate(.bottom)]))
     #expect(IntentRouter.route("How would I open a fresh tab?") == .plan)
 }
+
+@Test func literalNavigationWhileDictatingNeedsExplicitModeChange() {
+    var draft = Dictation(editor: UUID())
+    #expect(draft.hear("Go to the previous tab.") == .updated)
+    #expect(draft.active && draft.text == "Go to the previous tab.")
+    #expect(draft.hear("Start a new paragraph") == .updated)
+    #expect(draft.hear("Undo my last change") == .updated)
+    #expect(draft.text == "Go to the previous tab.")
+    #expect(draft.hear("Leave dictation") == .paused)
+    for phrase in ["Open the one on the left", "Click either one", "Launch the other one"] {
+        guard case .clarify = IntentRouter.route(phrase) else { Issue.record("Guessed reference"); continue }
+    }
+}

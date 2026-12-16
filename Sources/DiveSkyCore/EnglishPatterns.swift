@@ -24,9 +24,9 @@ enum EnglishPatterns {
 
     private static let article = "|a|the|this|my|the current"
     private static let select = "select|highlight|mark"
-    private static let move = "go to|jump to|take me to|get me to|move to|move the cursor to|move my cursor to|put the cursor at|place the cursor at|navigate to|switch to|head to|bring me to"
+    private static let move = "go to|move over to|switch over to|jump to|take me to|get me to|move to|move the cursor to|move my cursor to|put the cursor at|place the cursor at|navigate to|switch to|head to|bring me to"
     private static let show = "show|show me|display|list|list out|let me see|pull up|bring up"
-    private static let create = "open|create|make|start|give me|bring up"
+    private static let create = "open|open up|create|make|start|give me|bring up"
     private static let tab = "tab|browser tab"
     private static let page = "tab|webpage|web page|page|browser tab|website"
     private static let selected = "selection|highlighted text|selected text|selected part|highlighted part|selected content"
@@ -68,8 +68,8 @@ enum EnglishPatterns {
         Rule(.key(.escape), "dismiss|close|exit|hide", article, "search|find bar|find dialog|search bar"),
         Rule(.shortcut(.nextMatch), move, "the|", "next|following", "match|search match|search result|occurrence"),
         Rule(.shortcut(.previousMatch), move, "the|", "previous|preceding", "match|search match|search result|occurrence"),
-        Rule(.shortcut(.zoomIn), "zoom in|increase the zoom|zoom in on this page", "|a little|a bit|slightly|one step|one level"),
-        Rule(.shortcut(.zoomOut), "zoom out|decrease the zoom|zoom out of this page", "|a little|a bit|slightly|one step|one level"),
+        Rule(.shortcut(.zoomIn), "zoom in|increase the zoom|zoom in on this page", "|a little|a bit|just a bit|just a little|slightly|one step|one level"),
+        Rule(.shortcut(.zoomOut), "zoom out|decrease the zoom|zoom out of this page", "|a little|a bit|just a bit|just a little|slightly|one step|one level"),
         Rule(.shortcut(.zoomIn), "make", "it|this|the text|the page|everything|this page", "|a bit|slightly|a little", "bigger|larger"),
         Rule(.shortcut(.zoomOut), "make", "it|this|the text|the page|everything|this page", "|a bit|slightly|a little", "smaller"),
         Rule(.shortcut(.actualSize), "put|set|change", "the zoom|the zoom level|the page zoom", "back to|to", "normal|100%|100 percent|its original size"),

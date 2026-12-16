@@ -68,9 +68,9 @@ public struct Dictation: Equatable, Sendable {
             words = words.contains("paragraph") ? "keep the original first paragraph" : "keep the original first sentence"
         }
         switch words {
-        case "new line", "next line", "line break": return change(to: text + "\n")
-        case "paragraph", "new paragraph", "next paragraph", "paragraph break": return change(to: text + "\n\n")
-        case "undo that last edit", "undo the last edit", "undo the last revision", "let's undo that", "undo the last change", "undo the last thing", "scratch that", "undo that", "undo last edit", "undo", "restore the previous version",
+        case "add a new line", "start a new line", "new line", "next line", "line break": return change(to: text + "\n")
+        case "start a new paragraph", "add a new paragraph", "paragraph", "new paragraph", "next paragraph", "paragraph break": return change(to: text + "\n\n")
+        case "undo my last change", "undo my last edit", "undo that last edit", "undo the last edit", "undo the last revision", "let's undo that", "undo the last change", "undo the last thing", "scratch that", "undo that", "undo last edit", "undo", "restore the previous version",
              "go back to the previous version", "previous version":
             guard let prior = undo.popLast() else { return .problem("Nothing to undo in this draft.") }
             text = prior
@@ -90,13 +90,10 @@ public struct Dictation: Equatable, Sendable {
             guard !text.isEmpty else { return .problem("The draft is empty.") }
             active = false
             return .review
-        case "save the draft for later", "keep the draft for later", "finish dictating", "stop dictating", "switch to command mode", "go back to command mode", "stop dictation", "end dictation", "pause dictation", "command mode", "leave it as a draft", "keep as draft":
+        case "leave dictation", "exit dictation", "save the draft for later", "keep the draft for later", "finish dictating", "stop dictating", "switch to command mode", "go back to command mode", "stop dictation", "end dictation", "pause dictation", "command mode", "leave it as a draft", "keep as draft":
             active = false
             return .paused
         case "discard my draft", "discard this draft": return .discard
-        case "go to the next tab", "go to the previous tab", "switch to the next tab", "next tab", "switch to the previous tab", "previous tab":
-            active = false
-            return .command(words)
         case "publish", "publish it", "post it", "send it", "submit":
             return .problem("This is an unsent draft. Say Insert draft to review it.")
         case "": return .unchanged
