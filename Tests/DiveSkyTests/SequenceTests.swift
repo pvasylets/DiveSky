@@ -68,3 +68,12 @@ import Testing
     #expect(!TextFocus.allowsTyping(role: "AXButton", subrole: nil))
     #expect(!TextFocus.allowsTyping(role: "AXTextField", subrole: "AXSecureTextField"))
 }
+
+@Test func searchProofMatchesWordsAcrossLanguages() {
+    for label in ["Find in page", "Знайти на сторінці", "Поиск…", "Szukaj", "Search:"] {
+        #expect(TextFocus.isSearch(role: "AXTextField", subrole: nil, label: label))
+    }
+    for label in ["Research notes", "Pathfinder", "findings", "суперпоиск", "searchable"] {
+        #expect(!TextFocus.isSearch(role: "AXTextField", subrole: nil, label: label))
+    }
+}

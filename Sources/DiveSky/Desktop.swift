@@ -62,8 +62,8 @@ enum TextFocus {
     static func isSearch(role: String, subrole: String?, label: String) -> Bool {
         guard allowsTyping(role: role, subrole: subrole) else { return false }
         if role == "AXSearchField" || subrole == "AXSearchField" { return true }
-        let text = label.lowercased()
-        return ["search", "find", "поиск", "знайти", "пошук", "szukaj", "найти"].contains(where: text.contains)
+        let words = label.lowercased().split { !$0.isLetter && !$0.isNumber }
+        return words.contains { ["search", "find", "поиск", "знайти", "пошук", "szukaj", "найти"].contains($0) }
     }
 }
 
@@ -202,6 +202,11 @@ actor Desktop {
         try requireForeground(target)
         let app = AXUIElementCreateApplication(target.id)
         try validateWindow(target)
+        // Escape and repeat are meaningful only in the same search UI.
+        // A tab or dialog can change focus without changing the window title.
+        if let searchField, !sameWindow(searchField, readElement(app, kAXFocusedUIElementAttribute)) {
+            throw DesktopError.stale
+        }
         if revalidateFocus {
             guard let observation, observation.pid == target.id,
                   let window = observation.window, identity(target) == window,
@@ -289,6 +294,7 @@ actor Desktop {
             let (code, flags) = keyEvent(key)
             try inputGuard.check()
             try sendKey(code, flags: flags, pid: target.id)
+            if key == .escape { searchField = nil }
         case .scroll(let direction):
             try inputGuard.check()
             try sendKey(direction == .up ? 116 : 121, flags: [], pid: target.id)
@@ -298,7 +304,7 @@ actor Desktop {
 
     /// Require a focus transition. Never read field contents. A generic editable role alone cannot
     /// establish that the intended search field received focus.
-    func searchFocused(_ target: DesktopApp, inputGuard: InputGuard) async throws -> Bool {
+    func requireSearchFocus(_ target: DesktopApp, inputGuard: InputGuard) async throws {
         let app = AXUIElementCreateApplication(target.id)
         // Some web-backed apps expose the focused field only while
         // assistive technology is actively requesting their accessibility tree.
@@ -319,12 +325,12 @@ actor Desktop {
                 if TextFocus.isSearch(role: role, subrole: read(field, kAXSubroleAttribute),
                                       label: labels.joined(separator: " ")) {
                     searchField = field
-                    return true
+                    return
                 }
             }
             try await Task.sleep(for: .milliseconds(40))
         } while ContinuousClock.now < deadline
-        return false
+        throw DesktopError.unsupported("Search shortcut sent. Focus could not be verified. No further input was sent.")
     }
 
     private func checkPermission(_ target: DesktopApp) throws {

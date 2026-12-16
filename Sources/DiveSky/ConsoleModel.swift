@@ -264,6 +264,7 @@ final class ConsoleModel {
         switch route {
         case .stop: stop()
         case .clarify(let message):
+            recent = nil
             queued = nil
             currentRun?.cancel()
             respond(false)
@@ -412,8 +413,8 @@ final class ConsoleModel {
         let measured = measureChanges && remaining.contains(where: \.canMeasureChange)
         let initialOrigin = remaining.count == actions.count ? origin : nil
         let observation = try await workflow.run(remaining, origin: initialOrigin, followUp: command.followUp,
-                                                  measureSince: measured ? command.spokenAt ?? startTime : nil) { confirmed in
-            let status = confirmed ? "Search field focused." : "Search shortcut sent. Focus could not be verified."
+                                                  measureSince: measured ? command.spokenAt ?? startTime : nil) {
+            let status = "Search field focused."
             append("Search", status)
             setStatus(status)
         } dispatch: { action, from in

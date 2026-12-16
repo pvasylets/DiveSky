@@ -24,7 +24,7 @@ struct DirectWorkflow {
 
     func run(_ actions: ArraySlice<Action>, origin: pid_t?, followUp: Bool,
              measureSince: ContinuousClock.Instant?,
-             onSearch: (Bool) -> Void, dispatch: (Action, pid_t?) async throws -> Void) async throws -> Observation {
+             onSearch: () -> Void, dispatch: (Action, pid_t?) async throws -> Void) async throws -> Observation {
         if followUp {
             try await desktop.validateWindow(target)
         } else if actions.count > 1 || (actions.first != .inspect && actions.first != .readWindow) {
@@ -55,11 +55,10 @@ struct DirectWorkflow {
                 probe = Task { await WindowReader.changeDelay(from: baseline, app: target, since: measureSince) }
             }
             if action == .navigate(.musicSearch) || action == .navigate(.find) {
-                let confirmed = try await desktop.searchFocused(target, inputGuard: inputGuard)
-                onSearch(confirmed)
-                if !confirmed && index + 1 < actions.count {
-                    throw DesktopError.unsupported("Search focus could not be verified. Remaining actions were cancelled.")
-                }
+                // Even a standalone search must succeed before the console
+                // remembers it as a target for “again” or “back”.
+                try await desktop.requireSearchFocus(target, inputGuard: inputGuard)
+                onSearch()
             }
         }
         guard let probe else { return .disabled }
