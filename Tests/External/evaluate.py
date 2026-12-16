@@ -14,16 +14,12 @@ ROOT = Path(__file__).resolve().parents[2]
 CACHE = ROOT / ".build/generalization"
 ANDROID = "https://huggingface.co/datasets/HarrytheOrange/parsed_AndroidControl/resolve/131de08594daf4deb1b10091d50ec4cfc576b397/parsed_android_control.jsonl"
 WEB = "https://huggingface.co/datasets/McGill-NLP/WebLINX/resolve/a30ff2cbecb75f2d04fac75a2b92721c6c9e3f13/data/chat/"
-SUMS = {
-    "android.jsonl": "3e7ea693b20739599a01c7555c9574ef64332a2c0644ca9badf64145ea437fab",
-    "test_cat.json.gz": "b9ea603cba86761d0780490867bc22ea95ff59e5702dfd765fa58b17d25e7eab",
-    "test_geo.json.gz": "738fb37c35acaa5a3bfe752886b258d5cacf09cdeec7abe1c71574074011a249",
-    "test_iid.json.gz": "0bbdd414f371fea6b4e6741f821bd60aeaf13ba5114456d4cb901bd0e6617ba7",
-    "test_vis.json.gz": "7371eaa43dc95ff7482844afd840a98f8728df4364baf85e15688d134af07380",
-    "test_web.json.gz": "10d780712da997da9ff2d15d642aa199410ebe5d30d2ea3f9ba56fb044a745db",
-    "train.json.gz": "14f9fabe092a09aac0d0b866e85e8229cbfc4f8097b1639bcc7393e26dd2f27f",
-    "valid.json.gz": "086adc2ee12e711893a59e47822c08cf05cbf8c021db1e7a39f6fbc8d8cef7ab",
-}
+SUMS = {}
+for row in Path(__file__).with_name("datasets.sha256").read_text().splitlines():
+    checksum, name = row.split()
+    if not re.fullmatch(r"[a-z_]+\.json(?:l|\.gz)", name) or not re.fullmatch(r"[a-f0-9]{64}", checksum):
+        raise ValueError("Invalid dataset manifest")
+    SUMS[name] = checksum
 
 
 def digest(text):
