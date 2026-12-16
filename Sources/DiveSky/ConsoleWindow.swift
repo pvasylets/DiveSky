@@ -337,6 +337,15 @@ struct ConsoleWindow: View {
                 }.frame(maxHeight: 200)
             }
             if case .type(let text) = item.action {
+                if !item.newNumbers.isEmpty {
+                    let sample = item.newNumbers.prefix(3).map { value in
+                        value.count > 20 ? String(value.prefix(20)) + "…" : value
+                    }.joined(separator: ", ")
+                    let suffix = item.newNumbers.count > 3 ? " and other figures" : ""
+                    Label("Check \(sample)\(suffix) against your request.", systemImage: "exclamationmark.triangle")
+                        .font(.subheadline.weight(.medium))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 ScrollView {
                     Text(text).textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)

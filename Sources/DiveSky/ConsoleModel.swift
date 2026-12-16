@@ -18,6 +18,7 @@ final class ConsoleModel {
         let control: Control?
         let target: DesktopApp
         let preview: NSImage?
+        let newNumbers: [String]
 
         var label: String {
             switch action {
@@ -437,7 +438,7 @@ final class ConsoleModel {
             append("Search", status)
             setStatus(status)
         } dispatch: { action, from in
-            try await execute(action, on: app, planned: false, inputGuard: inputGuard, activationOrigin: from,
+            try await execute(action, on: app, inputGuard: inputGuard, activationOrigin: from,
                               choice: command.choice)
             markFirstAction(startTime, spokenAt: command.spokenAt)
         }
@@ -477,7 +478,7 @@ final class ConsoleModel {
             reveal?()
             return try await approval.wait()
         } dispatch: { action, frame, title, inputGuard in
-            try await execute(action, on: app, planned: true, frame: frame, title: title, inputGuard: inputGuard)
+            try await execute(action, on: app, planGoal: goal, frame: frame, title: title, inputGuard: inputGuard)
             markFirstAction(startTime, spokenAt: spokenAt)
         }
         switch result {
@@ -496,9 +497,10 @@ final class ConsoleModel {
         }
     }
 
-    private func execute(_ action: Action, on app: DesktopApp, planned: Bool,
+    private func execute(_ action: Action, on app: DesktopApp, planGoal: String? = nil,
                          frame: WindowReader.Frame? = nil, title: String? = nil,
                          inputGuard: InputGuard, activationOrigin: pid_t? = nil, choice: Control? = nil) async throws {
+        let planned = planGoal != nil
         switch action {
         case .inspect:
             let snapshot = try await desktop.inspect(app)
@@ -552,7 +554,13 @@ final class ConsoleModel {
         if let choice, control != choice { throw DesktopError.stale }
         if choice != nil || partialMatch || ActionReview.needsApproval(action, planned: planned) {
             let preview = frame.map { NSImage(cgImage: $0.image, size: .zero) }
-            let item = Pending(action: action, control: control, target: app, preview: preview)
+            let numbers: [String]
+            if case .type(let text) = action, let planGoal {
+                numbers = DraftReview.newNumbers(in: text, comparedWith: planGoal)
+            } else {
+                numbers = []
+            }
+            let item = Pending(action: action, control: control, target: app, preview: preview, newNumbers: numbers)
             setStatus(partialMatch ? "Only part of this label matched. Check the full name." : "Review the proposed action.")
             try Task.checkCancellation()
             pending = item

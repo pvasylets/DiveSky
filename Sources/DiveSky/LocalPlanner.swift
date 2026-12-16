@@ -100,9 +100,14 @@ final class LocalPlanner {
                     instructions: guidance + visualInstructions, input: message, image: image)
             } else {
                 let draftPrompt = """
-                    Write the requested text for its recipient. Use the requested language or the user's language.
-                    Return one JSON object with the single string draft. Avoid commentary and quotation marks.
-                    Do not invent dates, locations or names. For a subject line, give only a short title.
+                    Write the requested draft, ready to paste. Match the user's language unless they ask for another.
+                    Use only facts in the request. Omit unspecified details instead of inventing or guessing.
+                    Return a JSON object with one field draft. Use concise, natural language. No preface.
+                    Examples:
+                    Request: Invite my colleagues to lunch.
+                    {"draft":"Team, would you like to grab lunch together?"}
+                    Request: Напиши друзьям, предложи сходить в кино.
+                    {"draft":"Друзья, кто хочет сходить вместе в кино?"}
                     """
                 step = try await OllamaPlanner.propose(model: ollamaModel,
                     instructions: drafting ? draftPrompt : guidance + visualInstructions,

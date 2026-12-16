@@ -36,7 +36,7 @@ After compiling the phrase rules once in `271f475`, the same 1,000-command bench
 
 An earlier run exhausted the output budget on a short draft after 24 seconds. For text-only requests to `qwen3-vl:2b`, DiveSky now starts the assistant response with a JSON format cue. An experiment applying the same cue to an image sometimes produced an echo of the question. Image requests use the original prompt.
 
-Six consecutive serial runs passed all 45 tests on the same Mac with Ollama 0.40.22 and a warm model. Each run included four optional integration tests and six local model calls. The following ranges cover synthetic test duration, including request construction and validation. They exclude speech, user review and input dispatch.
+At revision `b3271c0`, six consecutive serial runs passed all 45 tests on the same Mac with Ollama 0.40.22 and a warm model. Each run included four optional integration tests and six local model calls. The following ranges cover synthetic test duration, including request construction and validation. They exclude speech, user review and input dispatch.
 
 | Local test | Elapsed range |
 | --- | ---: |
@@ -46,6 +46,8 @@ Six consecutive serial runs passed all 45 tests on the same Mac with Ollama 0.40
 | Pick controls in three different lists, including Cyrillic | 0.674–0.691 s total |
 
 These repeated inputs test consistency. A draft can still introduce details missing from the brief. Always review it before insertion.
+
+The later draft review flagged `10:00` when the request spelled out “ten in the morning”. A Russian request containing `14:30` produced no numeric warning and the inserted draft matched the approved preview. One attempt reported a closed target while Practice was running. Refreshing the list and refocusing the draft restored operation.
 
 ## Earlier preview
 
