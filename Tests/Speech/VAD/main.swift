@@ -7,6 +7,7 @@ struct Trial {
     var missing = 0
     var delays = [Double]()
 }
+let expected = CommandLine.arguments.contains("--synthetic") ? 108 : 73
 var powers: [(String, Int, [Float])] = []
 while let line = readLine() {
     let parts = line.split(separator: " ")
@@ -33,7 +34,7 @@ for dictating in [false, true] {
             }
             if !closed { trial.missing += 1 }
         }
-        precondition(trial.cuts + trial.missing + trial.delays.count == 73)
+        precondition(trial.cuts + trial.missing + trial.delays.count == expected)
         print(label, dictating ? "dictation" : "command", "cuts", trial.cuts,
               "timeouts", trial.missing, "completed", trial.delays.count,
               "completed p95 ms", Timing.percentile(0.95, trial.delays) ?? -1)

@@ -41,7 +41,12 @@ final class EnglishTranscription {
     }
 
     static func prepareAssets() async throws {
-        let module = SpeechTranscriber(locale: Locale(identifier: "en-US"), preset: .progressiveTranscription)
+        let locale = Locale(identifier: "en-US")
+        let module = SpeechTranscriber(locale: locale, preset: .progressiveTranscription)
+        // A fresh user profile may have no transcription subscription yet.
+        // Never evict another locale to make space.
+        if await AssetInventory.status(forModules: [module]) == .installed { return }
+        try await AssetInventory.reserve(locale: locale)
         if let request = try await AssetInventory.assetInstallationRequest(supporting: [module]) {
             try await request.downloadAndInstall()
         }

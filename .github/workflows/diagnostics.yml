@@ -26,6 +26,10 @@ jobs:
             say -v '?' | grep -E "^$voice[[:space:]]"
           done
           python3 Tests/Speech/fixtures.py
+      - name: Measure detector separately from speech asset availability
+        run: |
+          swiftc Sources/DiveSkyCore/*.swift Tests/Speech/VAD/main.swift -o .build/vad
+          python3 Tests/Speech/VAD/power.py --synthetic | .build/vad --synthetic
       - name: Replay synthetic speech locally
         run: |
           DIVESKY_REPLAY=1 DIVESKY_STREAM=1 swift test --filter replayEnglishAudio
