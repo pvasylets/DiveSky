@@ -28,6 +28,8 @@ This launches `dist/DiveSky.app`. The build uses ad hoc signing by default. To r
 
 Speech requires on-device recognition assets for your chosen language. In a quiet room you can switch off **Require “Computer” before each spoken command** for the session, as in the recording. Direct commands execute immediately. Nearby speech or audio can trigger them. Stop before entering credentials or changing tasks.
 
+To try typing, search and interrupted commands without a personal account, run `./script/practice.sh` and follow the [six-step exercise](CONTRIBUTING.md#practice-without-an-account).
+
 ## What you can say
 
 Type these phrases first. In a voice session, add “Computer” or “Компьютер” when addressing is enabled. The examples below describe the current source branch.
