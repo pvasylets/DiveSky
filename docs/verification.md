@@ -32,6 +32,21 @@ The [Practice exercise](../CONTRIBUTING.md#practice-without-an-account) was run 
 
 After compiling the phrase rules once in `271f475`, the same 1,000-command benchmark measured a routing median of 0.026 ms and p95 of 0.038 ms. This includes neither model inference nor app response.
 
+### Local planner repeatability
+
+An earlier run exhausted the output budget on a short draft after 24 seconds. For text-only requests to `qwen3-vl:2b`, DiveSky now starts the assistant response with a JSON format cue. An experiment applying the same cue to an image sometimes produced an echo of the question. Image requests use the original prompt.
+
+Six consecutive serial runs passed all 45 tests on the same Mac with Ollama 0.40.22 and a warm model. Each run included four optional integration tests and six local model calls. The following ranges cover synthetic test duration, including request construction and validation. They exclude speech, user review and input dispatch.
+
+| Local test | Elapsed range |
+| --- | ---: |
+| Pick one enabled button | 0.240–0.317 s |
+| Read a red circle in a synthetic image | 0.804–0.940 s |
+| Draft a short invitation | 0.321–0.350 s |
+| Pick controls in three different lists, including Cyrillic | 0.674–0.691 s total |
+
+These repeated inputs test consistency. A draft can still introduce details missing from the brief. Always review it before insertion.
+
 ## Earlier preview
 
 The 0.1.1 preview built from a clean source export on an Apple silicon Mac running macOS 26.6.2 with Xcode 27.3 and Swift 6.4.4. The staged app passed local signature verification. All 22 Swift tests passed with both Ollama test variables set to qwen3-vl:2b. Two model tests are optional in a default run.

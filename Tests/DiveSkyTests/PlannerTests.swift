@@ -82,3 +82,51 @@ func localPlannerDraftsIntoASyntheticEditor() async throws {
         try OllamaPlanner.decode(result(#"{"operation":"key","argument":"enter"}"#), drafting: true)
     }
 }
+
+@Test func localRequestScopesPrefillAndLeavesImagesOutOfDrafts() throws {
+    func body(model: String, drafting: Bool) throws -> [String: Any] {
+        let request = try OllamaPlanner.request(model: model, instructions: "Instructions", input: "Brief",
+                                                image: "synthetic", drafting: drafting)
+        #expect(request.url?.absoluteString == "http://127.0.0.1:11434/api/chat")
+        let data = try #require(request.httpBody)
+        return try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+    }
+    let draft = try body(model: "qwen3-vl:2b", drafting: true)
+    let messages = try #require(draft["messages"] as? [[String: Any]])
+    #expect(messages.compactMap { $0["role"] as? String } == ["system", "user", "assistant"])
+    #expect(messages.last?["content"] as? String == "JSON:\n")
+    #expect(messages.allSatisfy { $0["images"] == nil })
+    #expect(draft["think"] as? Bool == false)
+    let visual = try body(model: "qwen3-vl:2b", drafting: false)
+    let visualMessages = try #require(visual["messages"] as? [[String: Any]])
+    #expect(visualMessages.count == 2)
+    #expect(visualMessages.last?["images"] as? [String] == ["synthetic"])
+    let other = try body(model: "other:2b", drafting: false)
+    let standard = try #require(other["messages"] as? [[String: Any]])
+    #expect(standard.count == 2)
+    #expect(standard.last?["images"] as? [String] == ["synthetic"])
+}
+
+@MainActor
+@Test(.enabled(if: ProcessInfo.processInfo.environment["DIVESKY_TEXT_MODEL"] != nil))
+func localPlannerChoosesByLabelAcrossDifferentLists() async throws {
+    let model = try #require(ProcessInfo.processInfo.environment["DIVESKY_TEXT_MODEL"])
+    let planner = LocalPlanner()
+    for (goal, label, expected) in [
+        ("Click the Blue button.", "Blue", 9),
+        ("Нажми на кнопку Черновик.", "Черновик", 4),
+        ("Please click Review draft.", "Review draft", 17)
+    ] {
+        let options = [
+            Control(id: expected, role: "AXButton", name: label),
+            Control(id: 2, role: "AXButton", name: "Review calendar"),
+            Control(id: 3, role: "AXButton", name: label, enabled: false)
+        ]
+        let step = try await planner.next(goal: goal, app: "Practice", controls: options,
+                                          steps: [], backend: .ollama, ollamaModel: model, image: nil)
+        guard case .action(.press(let target)) = step, target == "#\(expected)" else {
+            Issue.record("Expected enabled control \(expected) in the synthetic list. Received \(step)")
+            continue
+        }
+    }
+}

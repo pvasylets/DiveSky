@@ -99,7 +99,11 @@ final class LocalPlanner {
                 step = try await RemotePlanner.propose(provider: backend, model: ollamaModel, key: apiKey,
                     instructions: guidance + visualInstructions, input: message, image: image)
             } else {
-                let draftPrompt = "Write the requested draft in the requested language or the user's language. Return only the finished text in draft. No introduction or quotation marks."
+                let draftPrompt = """
+                    Write the requested text for its recipient. Use the requested language or the user's language.
+                    Return one JSON object with the single string draft. Avoid commentary and quotation marks.
+                    Do not invent dates, locations or names. For a subject line, give only a short title.
+                    """
                 step = try await OllamaPlanner.propose(model: ollamaModel,
                     instructions: drafting ? draftPrompt : guidance + visualInstructions,
                     input: drafting ? goal : message, image: image, drafting: drafting)

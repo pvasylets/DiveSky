@@ -38,33 +38,7 @@ enum OllamaPlanner {
     }()
 
     static func propose(model: String, instructions: String, input: String, image: String?, drafting: Bool = false) async throws -> PlannerReply {
-        let name = model.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty, name.count <= 120, !name.lowercased().contains("cloud"),
-              name.range(of: #"^[a-zA-Z0-9._:/-]+$"#, options: .regularExpression) != nil else {
-            throw DesktopError.unsupported("Enter the name of a downloaded Ollama model.")
-        }
-        var task: [String: Any] = ["role": "user", "content": input]
-        if let image, !drafting { task["images"] = [image] }
-        let schema: [String: Any] = drafting ? [
-            "type": "object", "required": ["draft"], "additionalProperties": false,
-            "properties": ["draft": ["type": "string"]],
-        ] : PlannerReply.schema(vision: image != nil)
-        var prompt: [String: Any] = [
-            "model": name,
-            "messages": [
-                ["role": "system", "content": instructions],
-                task,
-            ],
-            "stream": false,
-            "format": schema,
-            "keep_alive": "5m",
-            "options": ["temperature": drafting ? 0.3 : 0.0, "num_predict": drafting ? 1536 : 1024, "num_ctx": 8192],
-        ]
-        if !drafting { prompt["think"] = false }
-        var request = URLRequest(url: URL(string: "http://127.0.0.1:11434/api/chat")!)
-        request.httpMethod = "POST"
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try JSONSerialization.data(withJSONObject: prompt)
+        let request = try request(model: model, instructions: instructions, input: input, image: image, drafting: drafting)
         let data: Data
         let response: URLResponse
         do {
@@ -78,6 +52,42 @@ enum OllamaPlanner {
             throw DesktopError.unsupported("Ollama did not complete the request. Check that the selected model is downloaded.")
         }
         return try decode(data, drafting: drafting)
+    }
+
+    static func request(model: String, instructions: String, input: String, image: String?,
+                        drafting: Bool) throws -> URLRequest {
+        let name = model.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, name.count <= 120, !name.lowercased().contains("cloud"),
+              name.range(of: #"^[a-zA-Z0-9._:/-]+$"#, options: .regularExpression) != nil else {
+            throw DesktopError.unsupported("Enter the name of a downloaded Ollama model.")
+        }
+        var task: [String: Any] = ["role": "user", "content": input]
+        if let image, !drafting { task["images"] = [image] }
+        let schema: [String: Any] = drafting ? [
+            "type": "object", "required": ["draft"], "additionalProperties": false,
+            "properties": ["draft": ["type": "string"]],
+        ] : PlannerReply.schema(vision: image != nil)
+        // The small Qwen VL model can exhaust the output budget before
+        // emitting JSON. Prefill only the tested local model's response.
+        // Never prefill a decision, control ID or any part of the draft.
+        // Image prompts can echo the question with this prefix.
+        let prefill = name.lowercased() == "qwen3-vl:2b" && (drafting || image == nil)
+        var messages: [[String: Any]] = [["role": "system", "content": instructions], task]
+        if prefill { messages.append(["role": "assistant", "content": "JSON:\n"]) }
+        var prompt: [String: Any] = [
+            "model": name,
+            "messages": messages,
+            "stream": false,
+            "format": schema,
+            "keep_alive": "5m",
+            "options": ["temperature": drafting && !prefill ? 0.3 : 0.0, "num_predict": drafting ? 1536 : 1024, "num_ctx": 8192],
+        ]
+        if !drafting || prefill { prompt["think"] = false }
+        var request = URLRequest(url: URL(string: "http://127.0.0.1:11434/api/chat")!)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONSerialization.data(withJSONObject: prompt)
+        return request
     }
 
     static func decode(_ data: Data, drafting: Bool) throws -> PlannerReply {
