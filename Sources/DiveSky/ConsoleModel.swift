@@ -510,12 +510,19 @@ final class ConsoleModel {
 
         var control: Control?
         if case .press(let label) = action {
-            if !planned, !label.hasPrefix("#") { controls = try await desktop.inspect(app).controls }
+            if !planned {
+                let query = ControlQuery(label)
+                if query.isReference {
+                    guard case .found = query.resolve(among: controls) else { throw DesktopError.stale }
+                } else {
+                    controls = try await desktop.inspect(app).controls
+                }
+            }
             control = try await desktop.resolve(label, on: app, rescan: false)
         }
         let partialMatch: Bool
-        if case .press(let label) = action, !label.hasPrefix("#"), let control {
-            partialMatch = ControlMatcher.normalize(label) != ControlMatcher.normalize(control.name)
+        if case .press(let label) = action, let control {
+            partialMatch = ControlQuery(label).requiresReview(control)
         } else {
             partialMatch = false
         }

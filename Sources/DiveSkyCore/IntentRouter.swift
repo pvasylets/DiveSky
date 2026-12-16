@@ -16,6 +16,7 @@ public enum IntentRouter {
     private static let suffix = expression(#"(?:,?\s+(?:please|пожалуйста))?[.!?, ]+$|,?\s+(?:please|пожалуйста)$"#)
     private static let ambiguous = expression(#"(?:^|\s)(?:or|или|не|нет|don['’]t|do not|never|instead of|кроме|кроме как)(?:\s|$)"#)
     private static let launch = expression(#"^(?:open(?: up)?|launch|start|show(?: me)?|bring up|take me to|switch to|go to|открой(?:-ка)?|открыть|покажи(?:-ка)?|показать|запусти|запустить|перейди (?:в|на)|переключись на|посмотреть)(?:\s+(?:my|the|мне|мой))?\s+"#)
+    private static let unnamed = WholePhrase(#"(?:click|tap|нажми|кликни)(?: on| на)?(?: the)? (?:link|button|field|кнопку|ссылку|поле|это|it|that|there)"#)
     private static let typing = expression(#"^(?:type|напечатай|введи|вставь текст)\s+"#)
     private static let ask = Route.clarify("Please specify one unambiguous action and its target.")
 
@@ -55,6 +56,7 @@ public enum IntentRouter {
             let cleaned = literalAddress ? clause : removing(suffix, from: clause)
             let words = CommandParser.canonical(cleaned)
             guard !words.isEmpty, match(ambiguous, in: words) == nil else { return ask }
+            if unnamed.match(words) != nil { return .clarify("Which control? Include its visible name.") }
 
             let actions: [Action]
             if let reverse = reference(words) {

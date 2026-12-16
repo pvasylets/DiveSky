@@ -85,6 +85,7 @@ public enum CommandParser {
             ("open ", open), ("открой ", open), ("go to ", { website($0).map(Action.visit) }),
             ("click text ", { .pressText($0) }), ("нажми текст ", { .pressText($0) }),
             ("click ", { .press($0) }), ("нажми ", { .press($0) }),
+            ("tap ", { .press($0) }), ("кликни ", { .press($0) }),
             ("type ", { .type($0) }), ("напечатай ", { .type($0) }),
             ("press ", { key(named: $0).map(Action.key) }),
         ]

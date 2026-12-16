@@ -37,7 +37,7 @@ enum DesktopError: LocalizedError {
         case .unsupported(let message): message
         case .missing(let label): "No matching control for “\(label)”. Try Show controls."
         case .ambiguous(let matches):
-            "More than one control matched: " + matches.map { "#\($0.id) \($0.name)" }.joined(separator: ", ")
+            "More than one control matched: " + matches.prefix(6).map { "#\($0.id) \($0.role.dropFirst(2)) \($0.name)" }.joined(separator: ", ")
         case .system(let code): "macOS did not complete the Accessibility action (\(code))."
         }
     }
@@ -91,6 +91,7 @@ actor Desktop {
 
     private typealias Window = WindowIdentity<AXUIElement>
     private var pinned: Window?
+    private var searchField: AXUIElement?
 
     private func identity(_ target: DesktopApp) -> Window? {
         let app = AXUIElementCreateApplication(target.id)
@@ -103,6 +104,7 @@ actor Desktop {
     /// The console serializes runs. Each run must establish its own anchor.
     func pin(_ target: DesktopApp, expectingNewDocument: Bool = false) async throws {
         try checkPermission(target)
+        searchField = nil
         let deadline = ContinuousClock.now + .seconds(1)
         repeat {
             try Task.checkCancellation()
@@ -184,7 +186,7 @@ actor Desktop {
     func resolve(_ label: String, on target: DesktopApp, rescan: Bool) throws -> Control {
         if rescan { _ = try inspect(target) }
         guard let observation, observation.pid == target.id else { throw DesktopError.stale }
-        switch ControlMatcher.match(label, among: observation.entries.map(\.control)) {
+        switch ControlQuery(label).resolve(among: observation.entries.map(\.control)) {
         case .found(let control): return control
         case .missing: throw DesktopError.missing(label)
         case .ambiguous(let controls): throw DesktopError.ambiguous(controls)
@@ -237,11 +239,15 @@ actor Desktop {
             guard let field = readElement(app, kAXFocusedUIElementAttribute),
                   let role: String = read(field, kAXRoleAttribute),
                   TextFocus.allowsTyping(role: role, subrole: read(field, kAXSubroleAttribute)) else { throw DesktopError.focus }
+            if let searchField, !CFEqual(searchField, field) { throw DesktopError.stale }
             var settable = DarwinBoolean(false)
             let attribute = kAXSelectedTextAttribute as CFString
             try inputGuard.check()
             try requireForeground(target)
             if AXUIElementIsAttributeSettable(field, attribute, &settable) == .success, settable.boolValue {
+                try inputGuard.check()
+                try requireForeground(target)
+                guard sameWindow(field, readElement(app, kAXFocusedUIElementAttribute)) else { throw DesktopError.focus }
                 try inputGuard.check()
                 try validate(AXUIElementSetAttributeValue(field, attribute, text as CFString))
             } else {
@@ -304,7 +310,10 @@ actor Desktop {
                 let attributes = [kAXTitleAttribute, kAXDescriptionAttribute, kAXPlaceholderValueAttribute]
                 let labels: [String] = attributes.compactMap { read(field, $0) }
                 if TextFocus.isSearch(role: role, subrole: read(field, kAXSubroleAttribute),
-                                      label: labels.joined(separator: " ")) { return true }
+                                      label: labels.joined(separator: " ")) {
+                    searchField = field
+                    return true
+                }
             }
             try await Task.sleep(for: .milliseconds(40))
         } while ContinuousClock.now < deadline

@@ -39,7 +39,7 @@ Type these phrases first. In a voice session, add “Computer” or “Комп�
 | “Покажи следующую неделю” · “Back to today” | Uses Calendar’s week view and date shortcuts. |
 | “Scroll down a bit” · “А теперь обратно” | Scrolls a page and reverses the direction on the same target. |
 | “Open Spotify then search” | Requests quick search. If DiveSky cannot confirm focus, it stops before the next step. |
-| “Show controls” · “Click Continue” | Finds an enabled Accessibility control. A partial label requires review. |
+| “Show controls” · “Click the button Continue” | Matches an enabled control by name and optional role (button, link or field). A partial label requires review. |
 | “Прочитай экран” · “Click text Continue” | Runs local OCR. Clicking requires one complete matching text region. |
 | “Open TextEdit then new document then type Hello from DiveSky” | Creates an empty document and inserts the literal text after “type”. |
 

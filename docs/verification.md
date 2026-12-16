@@ -24,6 +24,10 @@ The first separate set of 16 hand-written Russian and English requests produced 
 
 At revision `1985a41`, all 36 tests passed with optional Ollama checks enabled. In a serial run, qwen3-vl:2b selected a named control in 4.2 seconds, recognized a synthetic image in 1.0 seconds and produced a short draft in 5.0 seconds. Model timings include variable loading and caching. The clean release benchmark recorded a routing median of 0.76 ms and p95 of 6.04 ms over 1,000 warm iterations.
 
+A later disposable-window check used a button and search field with the same label. The unqualified request stopped. An explicit button request clicked once. The Find shortcut followed by text placed the text in the search field only. Changing the window title during a click prevented the next insertion, and a fresh command succeeded.
+
+After compiling the phrase rules once in `271f475`, the same 1,000-command benchmark measured a routing median of 0.026 ms and p95 of 0.038 ms. This includes neither model inference nor app response.
+
 ## Earlier preview
 
 The 0.1.1 preview built from a clean source export on an Apple silicon Mac running macOS 26.6.2 with Xcode 27.3 and Swift 6.4.4. The staged app passed local signature verification. All 22 Swift tests passed with both Ollama test variables set to qwen3-vl:2b. Two model tests are optional in a default run.
