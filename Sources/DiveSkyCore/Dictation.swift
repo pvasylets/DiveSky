@@ -28,15 +28,17 @@ public struct Dictation: Equatable, Sendable {
         return .updated
     }
 
+    private static let restore = WholePhrase(#"(?:(?:actually|please),? )?(?:keep|restore|use|put back|bring back|go back to) (?:my |the )?(?:original )?(?:first|1st|opening) (?:sentence|paragraph)(?: as it was)?"#)
+    private static let leave = WholePhrase(#"(?:leave|save|keep) (?:it|this|that|the post) as (?:a )?draft"#)
     private static let replace = try! NSRegularExpression(pattern: #"^replace (.+?) with (.+)$"#, options: [.caseInsensitive])
-    private static let edit = WholePhrase(#"(?:(?:make (?:it|this|that|the post|the draft)(?: sound)?|rewrite (?:it|this|that) to (?:sound|be)) (?:a bit |a little )?(?:more |less )?(?:shorter|concise|casual|formal|friendly|professional|natural|conversational|polished|clearer|direct|warmer)(?: and (?:add|include) a question(?: at the end)?)?|(?:add|include) a question(?: at the end)?|fix (?:the |my )?(?:grammar|spelling|punctuation|typos)|shorten (?:this|that|it|the post|the draft))"#)
+    private static let edit = WholePhrase(#"(?:(?:make (?:it|this|that|the post|the draft)(?: sound)?|rewrite (?:it|this|that) to (?:sound|be)) (?:a bit |a little )?(?:more |less )?(?:shorter|concise|casual|formal|friendly|friendlier|professional|natural|conversational|polished|clearer|direct|warmer)(?: and (?:add|include) a question(?: at the end)?)?|(?:add|include) a question(?: at the end)?|fix (?:the |my )?(?:grammar|spelling|punctuation|typos)|shorten (?:this|that|it|the post|the draft))"#)
 
     public mutating func hear(_ value: String) -> Result {
         let raw = value.trimmingCharacters(in: .whitespacesAndNewlines)
         var words = CommandLanguage.normalize(CommandParser.canonical(raw))
             .trimmingCharacters(in: CharacterSet(charactersIn: " .!?,"))
         if raw.lowercased().hasPrefix("literal ") { return append(String(raw.dropFirst(8))) }
-        for lead in ["type the following text: ", "type the following: ", "type: "] where raw.lowercased().hasPrefix(lead) {
+        for lead in ["type the following words: ", "type exactly: ", "type the words ", "type the following text: ", "type the following: ", "type: "] where raw.lowercased().hasPrefix(lead) {
             return append(String(raw.dropFirst(lead.count)))
         }
         if raw.lowercased().hasPrefix("type ") { return append(String(raw.dropFirst(5))) }
@@ -46,11 +48,22 @@ public struct Dictation: Equatable, Sendable {
             let suffix = raw.dropFirst(12)
             if let separator = suffix.first, " ,:.".contains(separator) {
                 let addressed = String(suffix.drop(while: { $0.isWhitespace || ",:.".contains($0) }))
-                active = false
-                return addressed.isEmpty ? .paused : .command(addressed)
+                if addressed.isEmpty { active = false; return .paused }
+                // Bare "command mode" can be the subject of a sentence.
+                // Only a complete local command can leave dictation inline.
+                switch IntentRouter.route(addressed) {
+                case .direct, .stop:
+                    active = false
+                    return .command(addressed)
+                default: return append(raw)
+                }
             }
         }
         words = words.replacingOccurrences(of: #"^please,? |,? please$"#, with: "", options: .regularExpression)
+        if Self.leave.match(words) != nil { active = false; return .paused }
+        if Self.restore.match(words) != nil {
+            words = words.contains("paragraph") ? "keep the original first paragraph" : "keep the original first sentence"
+        }
         switch words {
         case "new line", "next line", "line break": return change(to: text + "\n")
         case "paragraph", "new paragraph", "next paragraph", "paragraph break": return change(to: text + "\n\n")
@@ -100,7 +113,7 @@ public struct Dictation: Equatable, Sendable {
             }
             return .problem("Say Command mode, then choose a destination.")
         }
-        if Self.edit.match(words) != nil {
+        if Self.edit.match(IntentRouter.replyWords(words)) != nil {
             return text.isEmpty ? .problem("Dictate some text before asking for an edit.") : .revise(raw)
         }
         if let match = Self.replace.firstMatch(in: raw, range: NSRange(raw.startIndex..., in: raw)),

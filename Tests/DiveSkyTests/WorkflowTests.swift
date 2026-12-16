@@ -269,3 +269,24 @@ import Testing
     }
     #expect(console.thinking == nil && !console.showHUD)
 }
+
+@Test func literalSpeechAndLocalCorrectionsStayInTheirModes() {
+    for phrase in ["Wait, cancel the whole thing", "Please stop that command", "Stop what you're doing immediately"] {
+        #expect(IntentRouter.route(phrase, spoken: true) == .stop)
+    }
+    #expect(IntentRouter.route("Type exactly: stop now") == .direct([.type("stop now")]))
+    let previous = FollowUp.measured(.up, .pixels(175))
+    #expect(IntentRouter.route("Keep scrolling just a little farther", previous: previous) == .followUp(.scrollBy(.up, .small)))
+    #expect(IntentRouter.route("No, make that a hundred pixels", previous: previous) == .followUp(.scrollBy(.up, .pixels(100))))
+    #expect(IntentRouter.route("Only 38 pixels this time", previous: previous) == .followUp(.scrollBy(.up, .pixels(38))))
+    #expect(IntentRouter.route("Back up the same amount", previous: previous) == .followUp(.scrollBy(.down, .pixels(175))))
+    var draft = Dictation(editor: UUID())
+    #expect(draft.hear("Command mode is the name of the feature.") == .updated)
+    #expect(draft.active)
+    draft.change(to: "Good morning! Another day.")
+    draft.change(to: "Hello! Different ending.", revision: true)
+    #expect(draft.hear("Restore the opening sentence.") == .updated)
+    #expect(draft.text == "Good morning! Different ending.")
+    #expect(draft.hear("Save this as a draft") == .paused)
+    #expect(!draft.active)
+}

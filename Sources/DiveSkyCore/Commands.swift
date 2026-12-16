@@ -83,7 +83,8 @@ public enum CommandParser {
         case "open twitter", "open x", "open твиттер", "открой твиттер": return website("x.com/home").map(Action.visit)
         case "open instagram", "open инстаграм", "open инста", "открой инстаграм": return website("www.instagram.com").map(Action.visit)
         case "open linkedin", "open linked in", "open линкедин", "открой linkedin", "открой линкедин": return website("www.linkedin.com/feed/").map(Action.visit)
-        case "open 2048", "open 20 48", "open twenty forty eight", "open twenty forty-eight", "open 2,048", "открой 2048": return website("play2048.co").map(Action.visit)
+        case "open google docs": return website("docs.google.com/document/").map(Action.visit)
+        case "open play 2048", "open 2048", "open 20 48", "open twenty forty eight", "open twenty forty-eight", "open 2,048", "открой 2048": return website("play2048.co").map(Action.visit)
         case "scroll up", "прокрути вверх": return .scroll(.up)
         case "scroll down", "прокрути вниз": return .scroll(.down)
         default: break

@@ -16,11 +16,11 @@ public enum IntentRouter {
     private static let prefix = expression(#"^(?:(?:actually|um|uh|well|please|okay|ok|hey|all right|alright|now|just|kindly|could you help me|can you help me|would you kindly|would it be possible to|would you be able to|do me a favor and|i need to|i wanna|go ahead and|could we|would you please|could you(?: please)?|would you(?: mind)?|can you|can we|will you|let['’]s|i['’]d like you to|i would like you to|i would like to|i['’]d like to|i want to|i need you to|пожалуйста|давай|можешь(?: ли ты)?|можно|а теперь|теперь|хочу|не мог бы ты|давай-ка|будь добр|мне нужно|proszę|prosze|możesz|mozesz|czy możesz|czy mozesz|chcę|chce|a teraz|teraz),?\s+)+"#)
     private static let suffix = expression(#"(?:,?\s+(?:please|for me|right now|thanks|пожалуйста|proszę|prosze))?[.!?, ]+$|,?\s+(?:please|for me|right now|thanks|пожалуйста|proszę|prosze)$"#)
     private static let ambiguous = expression(#"(?:^|[\s,])(?:or|или|либо|не|нет|ни|don['’]t|dont|not|never|instead of|кроме|кроме как|nie|nigdy|albo|lub|czy|bez|except|unless|if|если|jesli|without|neither|nor|no|cannot|can't|shouldn't|but|но|ale)(?:[\s,]|$)"#)
-    private static let launch = expression(#"^(?:open(?: up)?|launch|start(?: up)?|navigate to|visit|browse to|go over to|go back to|get me into|switch over to|jump to|bring up|bring back|load|fire up|show(?: me)?|take me to|switch to|go to|открой(?:-ка)?|открыть|покажи(?:-ка)?|показать|запусти|запустить|перейди (?:в|на)|переключись на|переключись в|зайди (?:в|на)|посмотреть|otw[oó]rz|uruchom|poka[zż]|prze[j]?d[zź] (?:do|na)|wejd[zź] (?:do|na)|odpal|bring me to|pull up|head to)(?:\s+(?:my|the|мне|мой|mi))?(?:,? пожалуйста,?)?\s+"#)
+    private static let launch = expression(#"^(?:open(?: up)?|firing up|launch|start(?: up)?|navigate to|visit|browse to|go over to|go back to|get me into|switch over to|jump to|bring up|bring back|load|fire up|show(?: me)?|take me to|switch to|go to|открой(?:-ка)?|открыть|покажи(?:-ка)?|показать|запусти|запустить|перейди (?:в|на)|переключись на|переключись в|зайди (?:в|на)|посмотреть|otw[oó]rz|uruchom|poka[zż]|prze[j]?d[zź] (?:do|na)|wejd[zź] (?:do|na)|odpal|bring me to|pull up|head to)(?:\s+(?:my|the|мне|мой|mi))?(?:,? пожалуйста,?)?\s+"#)
     private static let foreground = expression(#"^(?:bring|move|send|switch) (?:my |the )?(.+?) to (?:the )?(?:front|foreground)$"#)
     private static let unnamed = WholePhrase(#"(?:click|tap|нажми|кликни|kliknij|press|activate|hit|choose|select|focus|push)(?: on| на| w)?(?: the)?(?: first| second| third| last| next| previous| правую| левую)? (?:link|button|field|text field|text box|option|кнопку|ссылку|поле|это|it|that|there|przycisk|pole|to)"#)
     private static let control = expression(#"^(?:press|activate|hit|choose|select|focus(?: on)?|push)\s+(?=(?:the )?(?:button|link|field|text field|text box|tab|option) )"#)
-    private static let typing = expression(#"^(?:type(?: the following(?: text)?)?|insert text|enter text|input text|dictate|напечатай|введи|вставь текст|набери|wpisz|wstaw tekst|wprowadź|wprowadz)[:：]?\s+"#)
+    private static let typing = expression(#"^(?:type(?: exactly| the words| the following(?: text| words)?)?|insert text|enter text|input text|dictate|напечатай|введи|вставь текст|набери|wpisz|wstaw tekst|wprowadź|wprowadz)[:：]?\s+"#)
     private static let siteQuery = expression(#"^(?:search (?:this site|this app|the site|here) for|look up|search for)\s+"#)
     private static let pageQuery = expression(#"^(?:(?:find|search|look) (?:on (?:this|the) page|in (?:this|the) (?:window|page|document))(?: for)?|найди (?:на (?:этой )?странице|в (?:этом )?окне)|znajd[zź] (?:na (?:tej )?stronie|w (?:tym )?oknie))\s*[:：]?\s+"#)
     private static let pageSuffix = expression(#"^(?:find|look for|search for)\s+(.+)\s+(?:on (?:the|this) page|in (?:this|the) (?:window|document))$"#)
@@ -56,6 +56,7 @@ public enum IntentRouter {
         guard !rest.isEmpty, rest.count <= CommandParser.maxInputLength else { return ask }
         if VoiceTurn.isStop(rest) { return .stop }
         let corrected = CommandParser.canonical(rest).trimmingCharacters(in: CharacterSet(charactersIn: " .!?,"))
+        if let reply = NavigationReply.contextual(replyWords(rest), previous: previous) { return reply }
         if let subject = correction.capture(corrected) ?? correction.capture(corrected, index: 2)
             ?? correction.capture(replyWords(rest)) ?? correction.capture(replyWords(rest), index: 2) {
             let name = subject.hasSuffix(" instead") ? String(subject.dropLast(8)) : subject
@@ -69,7 +70,6 @@ public enum IntentRouter {
             return .direct(moves)
         }
         let utterance = replyWords(rest)
-        if let reply = NavigationReply.contextual(utterance, previous: previous) { return reply }
         if let route = SiteNavigation.scoped(removing(suffix, from: removing(prefix, from: rest))) {
             return .direct(route)
         }
@@ -93,6 +93,7 @@ public enum IntentRouter {
             let input = removing(prefix, from: rest)
             // Do this before removing punctuation, splitting clauses or
             // looking for negative words. The entire payload is literal.
+            if input.lowercased().hasPrefix("type or ") { return ask }
             if let fields = FieldLanguage.actions(input) {
                 guard result.isEmpty else { return ask }
                 return .direct(fields)
@@ -170,7 +171,12 @@ public enum IntentRouter {
                 let destination = String(cleaned[range.upperBound...])
                 let spokenName = CommandLanguage.normalize(CommandParser.canonical(destination))
                 if ["link", "button", "field", "that", "it", "app", "application"].contains(spokenName) { return ask }
-                if let name = NamedTarget.appName(destination) {
+                if spokenName.hasSuffix(" in this tab") || spokenName.hasSuffix(" in the current tab") {
+                    return .clarify("I can open a website, but cannot guarantee the current tab.")
+                }
+                if let site = SiteNavigation.namedSite(spokenName) {
+                    actions = [site]
+                } else if let name = NamedTarget.appName(destination) {
                     actions = [.open(name)]
                 } else if (words.hasPrefix("open ") || words.hasPrefix("go to ")) &&
                     (spokenName.hasPrefix("link ") || spokenName.hasPrefix("field ")) {

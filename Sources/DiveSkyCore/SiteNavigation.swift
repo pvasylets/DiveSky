@@ -7,6 +7,15 @@ public enum SiteNavigation {
                                      "com.operasoftware.OperaAir", "com.microsoft.edgemac", "com.brave.Browser",
                                      "company.thebrowser.Browser", "com.operasoftware.Opera"]
 
+    private static let named = WholePhrase(#"(x|twitter|linkedin|instagram|reddit|youtube|github|google docs|play 2048)(?: website| site| in (?:the |my )?browser)"#)
+    private static let feed = WholePhrase(#"(x|twitter|linkedin|instagram|reddit) (?:home feed|feed|timeline)"#)
+
+    static func namedSite(_ words: String) -> Action? {
+        guard let site = named.capture(words) ?? feed.capture(words),
+              case .visit(let url) = CommandParser.parse("open " + site) else { return nil }
+        return .visit(url)
+    }
+
     /// A named site must open and be verified before an editor or search
     /// field is requested. Keep the unmodified query out of URLs.
     static func scoped(_ input: String) -> [Action]? {

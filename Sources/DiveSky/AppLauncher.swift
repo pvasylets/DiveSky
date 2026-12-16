@@ -50,7 +50,7 @@ enum AppLauncher {
             "safari": "com.apple.Safari", "notes": "com.apple.Notes",
             "calendar": "com.apple.iCal", "mail": "com.apple.mail", "maps": "com.apple.Maps",
             "календарь": "com.apple.iCal", "почта": "com.apple.mail", "карты": "com.apple.Maps", "reminders": "com.apple.reminders",
-            "music": "com.apple.Music", "google chrome": "com.google.Chrome",
+            "music": "com.apple.Music", "chrome": "com.google.Chrome", "google chrome": "com.google.Chrome",
             "калькулятор": "com.apple.calculator", "сафари": "com.apple.Safari",
             "файндер": "com.apple.finder", "хром": "com.google.Chrome",
         ]

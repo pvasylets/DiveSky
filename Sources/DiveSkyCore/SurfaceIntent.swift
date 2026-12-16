@@ -112,10 +112,10 @@ public enum SurfaceIntent: String, Sendable, CaseIterable {
 }
 
 enum SurfaceLanguage {
-    private static let compose = WholePhrase(#"(?:(?:start|begin)(?: (?:writing|drafting|creating|composing|working on))?|open(?: up)?|create|make|compose|write|draft|bring up|pull up|prepare) (?:(?:a|the|my|another) )?(?:(?:new|fresh|blank|social) )?(?:post|tweet|thread|update|post editor|post composer|composer|status update)"#)
+    private static let compose = WholePhrase(#"(?:(?:start|begin)(?: (?:writing|drafting|creating|composing|working on))?|open(?: up)?|create|make|put together|compose|write|draft|bring up|pull up|prepare) (?:(?:a|the|my|another) )?(?:(?:new|fresh|blank|social) )?(?:post|tweet|thread|update|post editor|post composer|composer|status update)"#)
     private static let destination = WholePhrase(#"(?:(?:open(?: up)?|go to|switch to|show(?: me)?|take me to|jump to|bring up|pull up|check|view|look at|head to|see|visit|browse|display) )?(?:(?:the|my|our|this|your) )?(.+)"#)
     private static let playback = WholePhrase(#"(play|resume|pause|mute|unmute)(?: (?:the |this |my )?(?:song|music|track|video|podcast|audio|playback))?"#)
-    private static let search = WholePhrase(#"(?:open|use|focus|click|tap|go to|put the cursor in)(?: on)? (?:the |this |my )?(?:site |app )?search (?:box|bar|field)"#)
+    private static let search = WholePhrase(#"(?:open|use|focus|click|tap|go to|put (?:my|the) cursor in)(?: on)? (?:the |this |my )?(?:site |app )?search (?:box|bar|field)"#)
     private static let feed = WholePhrase(#"(?:(?:show me|see|check|look at) (?:what's|what is) (?:new|happening|going on) (?:in|on) (?:my|the) (?:feed|timeline)|(?:scroll|browse|skim)(?: through)? (?:the|my|this) (?:feed|timeline|posts|home feed))"#)
 
     static func parse(_ words: String) -> Action? {
@@ -123,6 +123,9 @@ enum SurfaceLanguage {
         if search.match(words) != nil { return .surface(.search) }
         if feed.match(words) != nil { return .scroll(.down) }
         switch words {
+        case "take me back to my feed", "go back to my feed": return .surface(.home)
+        case "move me one tab to the right", "move one tab to the right": return .navigate(.nextTab)
+        case "move me one tab to the left", "move one tab to the left": return .navigate(.previousTab)
         case "show the compose box", "show me the compose box", "open the compose box", "start drafting something", "share something", "share an update", "post something", "post an update", "get ready to post",
              "start sharing something", "write something here", "start a new thread": return .surface(.compose)
         case "start dictation", "begin dictation", "start dictating", "dictation mode",

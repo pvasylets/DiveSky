@@ -6,8 +6,9 @@ enum NavigationReply {
     private static let repeatRequest = WholePhrase(#"(?:(?:do|try|repeat|repeating|run|make) )?(?:(?:it|this|that|the same|the same thing|the last (?:one|step|move)|that last (?:one|step|move)) )?(?:once again|one more time|again|once more|another time|all over again)|(?:repeat|repeating|redo|do) (?:it|that|the same|the last (?:one|step|move))"#)
     private static let reverseRequest = WholePhrase(#"(?:(?:this time |do |go |move |go back |move back )?(?:in )?(?:the )?(?:exact )?(?:other way|opposite(?: way| direction)?)|reverse (?:that|the|this)(?: last)? (?:move|step|action)|undo the last move)"#)
     private static let tabReturn = WholePhrase(#"(?:(?:go|take me|switch|bring me|get me) back to (?:the |my )?(?:tab|one) (?:i|we) (?:was|were) (?:just )?(?:on|using|in)(?: before| earlier)?|(?:take me |go )?back one tab the other way|(?:undo|reverse) (?:that|the|this)(?: last)? tab (?:switch|change))"#)
-    private static let smaller = WholePhrase(#"(?:(?:go|scroll|move|continue|keep scrolling|keep going|carry on) )?(?:a |one )?(?:tiny |little |small )?(?:bit|little|touch|smidge|tad|notch|fraction|little bit) (?:further|farther|more)"#)
+    private static let smaller = WholePhrase(#"(?:(?:go|scroll|move|continue|keep scrolling|keep going|carry on) )?(?:just )?(?:a |one )?(?:tiny |little |small )?(?:bit|little|touch|smidge|tad|notch|fraction|little bit) (?:further|farther|more)"#)
     private static let distance = WholePhrase(#"(?:(?:go|move|scroll|continue|keep going|keep scrolling)(?: for| by)? )?(another (?:half (?:a )?page|[a-z0-9 -]+ (?:pixels?|px))|[a-z0-9 -]+ (?:pixels?|px) (?:more|further|farther)|half (?:a )?page(?: more| further| farther)?)"#)
+    private static let adjusted = WholePhrase(#"(?:(?:no|actually|sorry),? )?(?:(?:make (?:it|that)|i meant|only|just) )?(half (?:a )?(?:page|screen)|[a-z0-9 -]+ ?(?:pixels?|px))(?: this time| instead)?"#)
     private static let explicitDirection = WholePhrase(#"(?:the )?same (?:amount|distance),? (?:but )?(?:going )?(up|down)(?:wards?)?"#)
 
     /// These phrases depend on a previous operation. A missing or
@@ -18,7 +19,17 @@ enum NavigationReply {
             guard let previous else { return missing }
             return .followUp(previous.action(reverse: reverse))
         }
-        if repeatRequest.match(words) != nil || ["carry on", "continue from there", "keep going that way"].contains(words) {
+        if let amount = adjusted.capture(words) {
+            if ["half a screen", "half a page", "half screen", "half page"].contains(amount) {
+                guard let direction = previous?.scrollDirection else { return missing }
+                return .followUp(.scrollBy(direction, .half))
+            }
+            if let adjustment = parse("another " + amount) {
+                guard let action = adjustment.resolve(previous) else { return missing }
+                return .followUp(action)
+            }
+        }
+        if repeatRequest.match(words) != nil || ["another one like that", "carry on", "continue from there", "keep going that way"].contains(words) {
             return repeatStep(false)
         }
         if reverseRequest.match(words) != nil { return repeatStep(true) }
@@ -30,7 +41,7 @@ enum NavigationReply {
             guard case .tab = previous else { return missing }
             return repeatStep(false)
         }
-        if ["reverse that last scroll", "reverse the last scroll", "back up by that much", "scroll the other way", "scroll the same way"].contains(words) {
+        if ["back up the same amount", "and the same amount in reverse", "the same distance in reverse", "reverse that last scroll", "reverse the last scroll", "back up by that much", "scroll the other way", "scroll the same way"].contains(words) {
             guard previous?.scrollDirection != nil else { return missing }
             return repeatStep(words != "scroll the same way")
         }
