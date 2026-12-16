@@ -105,3 +105,14 @@ private func naturalPhrases(_ example: Example) {
     #expect(!IntentRouter.isDraft("type Write a short note"))
     #expect(IntentRouter.route("type Write a short note") == .direct([.type("Write a short note")]))
 }
+
+@Test func readOnlyQuestionsMayIncludeNegativeConstraints() {
+    for question in ["What is visible? Do not quote private text.", "Какие кнопки видны, не нажимай их"] {
+        #expect(IntentRouter.route(question) == .plan)
+        #expect(CommandParser.readOnly(question))
+    }
+    for phrase in ["Please stop!", "Остановись, пожалуйста", "cancel that"] {
+        #expect(VoiceTurn.command(phrase, requireAddress: true) == phrase)
+        #expect(IntentRouter.route(phrase) == .stop)
+    }
+}

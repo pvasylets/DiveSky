@@ -53,9 +53,14 @@ public enum CommandParser {
     }
 
     public static func readOnly(_ text: String) -> Bool {
+        explicitQuestion(text) || canonical(text).hasSuffix("?")
+    }
+
+    static func explicitQuestion(_ text: String) -> Bool {
         let phrase = canonical(text)
-        return phrase.hasSuffix("?") || ["ask ", "what ", "which ", "where ", "describe ", "explain ",
-            "summarize ", "что ", "где ", "какой ", "опиши ", "объясни "].contains(where: phrase.hasPrefix)
+        return ["ask ", "what ", "which ", "where ", "describe ", "explain ", "how many ", "why ",
+                "summarize ", "что ", "где ", "какой ", "какая ", "какие ", "сколько ", "опиши ",
+                "объясни ", "расскажи "].contains(where: phrase.hasPrefix)
     }
 
     public static func parse(_ raw: String) -> Action? {

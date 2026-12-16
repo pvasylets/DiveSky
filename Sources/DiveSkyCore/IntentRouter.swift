@@ -35,7 +35,7 @@ public enum IntentRouter {
         if let moves = spoken ? CommandParser.spokenDirections(rest) : CommandParser.directions(rest) {
             return .direct(moves)
         }
-        if isDraft(rest) { return .plan }
+        if isDraft(rest) || CommandParser.explicitQuestion(rest) { return .plan }
         var activeBundle = bundle
         var result: [Action] = []
         var context = previous
@@ -118,14 +118,17 @@ public enum IntentRouter {
         }
     }
 
+    private static let version = WholePhrase(#"(?:release|релиз) (v[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}) (?:for |для )?divesky"#)
+    private static let releases = WholePhrase(#"(?:the )?(latest release|releases|последний релиз|релизы)(?: for| of| в| для)? (?:github )?([a-z0-9][a-z0-9-]{0,38}/[a-z0-9_-][a-z0-9._-]{0,99}|divesky)(?: on github| на github)?"#)
+
     private static func repository(_ destination: String) -> URL? {
         let phrase = CommandParser.canonical(destination)
-        if let version = phrase.wholeMatch(of: /(?:release|релиз) (v[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}) (?:for |для )?divesky/) {
-            return URL(string: "https://github.com/pvasylets/DiveSky/releases/tag/\(version.1)")
+        if let tag = version.capture(phrase) {
+            return URL(string: "https://github.com/pvasylets/DiveSky/releases/tag/\(tag)")
         }
-        guard let match = phrase.wholeMatch(of: /(?:the )?(latest release|releases|последний релиз|релизы)(?: for| of| в| для)? (?:github )?([a-z0-9][a-z0-9-]{0,38}\/[a-z0-9_-][a-z0-9._-]{0,99}|divesky)(?: on github| на github)?/) else { return nil }
-        let name = match.2 == "divesky" ? "pvasylets/DiveSky" : String(match.2)
-        let latest = match.1 == "latest release" || match.1 == "последний релиз"
+        guard let kind = releases.capture(phrase), let repo = releases.capture(phrase, index: 2) else { return nil }
+        let name = repo == "divesky" ? "pvasylets/DiveSky" : repo
+        let latest = kind == "latest release" || kind == "последний релиз"
         return URL(string: "https://github.com/\(name)/releases" + (latest ? "/latest" : ""))
     }
 

@@ -3,8 +3,15 @@ import Foundation
 /// Anchored patterns keep filler words separate from the requested action.
 /// Nothing on screen is parsed as a user command.
 enum PhraseBook {
+    private static let readScreen = WholePhrase(#"(?:прочти|прочитай),? что (?:на экране|в окне)"#)
+    private static let englishEdge = WholePhrase(#"(?:(?:scroll|go|jump|take me|show me|back|return)(?: back)? (?:to )?)?(?:the )?(?:very )?(top|bottom)(?: of (?:the |this )?(?:page|feed|list))?"#)
+    private static let russianEdge = WholePhrase(#"(?:(?:вернись|верни меня|прокрути|пролистай|перейди|давай) )?(?:(?:в|к|на|до) )?(?:(?:самый|самого|самое) )?(?:наверх|начало|началу|начала|верх|верха|низ|низа|конец|конца)(?: страницы| ленты| списка)?"#)
+    private static let englishPage = WholePhrase(#"(?:scroll|page|move the page|go a page|scroll the (?:page|feed|list)) (?:a (?:little|bit) )?(up|down)(?: a (?:bit|little|page)| one page)?"#)
+    private static let russianPage = WholePhrase(#"(?:прокрути|прокрутить|пролистай|пролистать|листани|листай|пролистаем|поднимись|опустись|покажи|покажи мне|давай|проскролль|скролль)(?: страницу| ленту| список)?(?: чуть| немного| на страницу| ещё| еще)? (вниз|вверх|ниже|выше)(?: по странице| в ленте)?"#)
+    private static let calendarPeriod = WholePhrase(#"(?:(?:show|view|show me|go to|take me to|back to|покажи|покажи мне|посмотреть|вернись к|перейди на|открой) )?(?:the )?(today|tomorrow|yesterday|сегодня|сегодняшний день|сегодняшнему дню|завтра|вчера|(?:next|last|this) (?:week|month)|(?:следующую|прошлую|эту) неделю|(?:следующий|прошлый|этот) месяц|week view|month view|day view)(?: in (?:my )?calendar| в календаре)?"#)
+
     static func actions(_ words: String, bundle: String?) -> [Action]? {
-        if words.wholeMatch(of: /(?:прочти|прочитай),? что (?:на экране|в окне)/) != nil { return [.readWindow] }
+        if readScreen.match(words) != nil { return [.readWindow] }
         if let action = common[words] { return [action] }
         if let action = scroll(words) { return [action] }
         if let steps = calendar(words) {
@@ -44,17 +51,17 @@ enum PhraseBook {
     ]
 
     private static func scroll(_ phrase: String) -> Action? {
-        if phrase.wholeMatch(of: /(?:(?:scroll|go|jump|take me|show me|back|return)(?: back)? (?:to )?)?(?:the )?(?:very )?(top|bottom)(?: of (?:the |this )?(?:page|feed|list))?/) != nil {
+        if englishEdge.match(phrase) != nil {
             return .navigate(phrase.contains("top") ? .top : .bottom)
         }
-        if phrase.wholeMatch(of: /(?:(?:вернись|верни меня|прокрути|пролистай|перейди|давай) )?(?:(?:в|к|на|до) )?(?:(?:самый|самого|самое) )?(?:наверх|начало|началу|начала|верх|верха|низ|низа|конец|конца)(?: страницы| ленты| списка)?/) != nil {
+        if russianEdge.match(phrase) != nil {
             return .navigate(phrase.contains("низ") || phrase.contains("кон") ? .bottom : .top)
         }
-        if let hit = phrase.wholeMatch(of: /(?:scroll|page|move the page|go a page|scroll the (?:page|feed|list)) (?:a (?:little|bit) )?(up|down)(?: a (?:bit|little|page)| one page)?/) {
-            return .scroll(hit.1 == "up" ? .up : .down)
+        if let hit = englishPage.capture(phrase) {
+            return .scroll(hit == "up" ? .up : .down)
         }
-        if let hit = phrase.wholeMatch(of: /(?:прокрути|прокрутить|пролистай|пролистать|листани|листай|пролистаем|поднимись|опустись|покажи|покажи мне|давай|проскролль|скролль)(?: страницу| ленту| список)?(?: чуть| немного| на страницу| ещё| еще)? (вниз|вверх|ниже|выше)(?: по странице| в ленте)?/) {
-            return .scroll(hit.1 == "вниз" || hit.1 == "ниже" ? .down : .up)
+        if let hit = russianPage.capture(phrase) {
+            return .scroll(hit == "вниз" || hit == "ниже" ? .down : .up)
         }
         switch phrase {
         case "show me more", "show more posts", "show me more posts", "keep scrolling", "a bit lower",
@@ -67,8 +74,8 @@ enum PhraseBook {
     }
 
     private static func calendar(_ words: String) -> [Navigation]? {
-        guard let hit = words.wholeMatch(of: /(?:(?:show|view|show me|go to|take me to|back to|покажи|покажи мне|посмотреть|вернись к|перейди на|открой) )?(?:the )?(today|tomorrow|yesterday|сегодня|сегодняшний день|сегодняшнему дню|завтра|вчера|(?:next|last|this) (?:week|month)|(?:следующую|прошлую|эту) неделю|(?:следующий|прошлый|этот) месяц|week view|month view|day view)(?: in (?:my )?calendar| в календаре)?/) else { return nil }
-        switch hit.1 {
+        guard let hit = calendarPeriod.capture(words) else { return nil }
+        switch hit {
         case "today", "сегодня", "сегодняшний день", "сегодняшнему дню": return [.today]
         case "tomorrow", "завтра": return [.day, .today, .nextPeriod]
         case "yesterday", "вчера": return [.day, .today, .previousPeriod]
@@ -76,9 +83,9 @@ enum PhraseBook {
         case "month view": return [.month]
         case "day view": return [.day]
         default:
-            let view: Navigation = hit.1.contains("week") || hit.1.contains("неделю") ? .week : .month
-            if hit.1.hasPrefix("next") || hit.1.hasPrefix("следующ") { return [view, .today, .nextPeriod] }
-            if hit.1.hasPrefix("last") || hit.1.hasPrefix("прошл") { return [view, .today, .previousPeriod] }
+            let view: Navigation = hit.contains("week") || hit.contains("неделю") ? .week : .month
+            if hit.hasPrefix("next") || hit.hasPrefix("следующ") { return [view, .today, .nextPeriod] }
+            if hit.hasPrefix("last") || hit.hasPrefix("прошл") { return [view, .today, .previousPeriod] }
             return [view, .today]
         }
     }

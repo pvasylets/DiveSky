@@ -40,8 +40,11 @@ public struct VoiceTurn: Sendable {
     }
 
     public static func isStop(_ text: String) -> Bool {
-        let normalized = ControlMatcher.normalize(text)
+        let normalized = CommandParser.canonical(text)
             .trimmingCharacters(in: CharacterSet(charactersIn: ".!?, "))
-        return ["stop", "stop now", "cancel", "стоп", "остановись", "отмена", "zatrzymaj", "anuluj"].contains(normalized)
+        let words = normalized.replacingOccurrences(of: ", ", with: " ")
+        return ["stop", "stop now", "please stop", "stop please", "cancel", "cancel that",
+                "стоп", "остановись", "остановись пожалуйста", "пожалуйста остановись", "отмена",
+                "отмени", "zatrzymaj", "anuluj"].contains(words)
     }
 }
