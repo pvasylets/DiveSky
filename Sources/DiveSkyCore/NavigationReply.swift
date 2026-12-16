@@ -3,7 +3,7 @@
 enum NavigationReply {
     case repeatStep, reverse, resize(ScrollAmount), continueScroll
 
-    private static let repeatRequest = WholePhrase(#"(?:(?:do|try|repeat|repeating|run|make) )?(?:(?:it|this|that|the same|the same thing|the last (?:one|step|move)|that last (?:one|step|move)) )?(?:once again|one more time|again|once more|another time|all over again)|(?:repeat|repeating|redo|do) (?:it|that|the same|the last (?:one|step|move))"#)
+    private static let repeatRequest = WholePhrase(#"(?:(?:do|try|repeat|repeating|run|make) )?(?:(?:it|this|that|the same|the same thing|it the same way|that the same way|the last (?:one|step|move)|that last (?:one|step|move)) )?(?:once again|one more time|again|once more|another time|all over again)|(?:repeat|repeating|redo|do) (?:it|that|the same|the last (?:one|step|move))"#)
     private static let reverseRequest = WholePhrase(#"(?:(?:this time |do |go |move |go back |move back )?(?:in )?(?:the )?(?:exact )?(?:other way|opposite(?: way| direction)?)|reverse (?:that|the|this)(?: last)? (?:move|step|action)|undo the last move)"#)
     private static let tabReturn = WholePhrase(#"(?:(?:go|take me|switch|bring me|get me) back to (?:the |my )?(?:tab|one) (?:i|we) (?:was|were) (?:just )?(?:on|using|in)(?: before| earlier)?|(?:take me |go )?back one tab the other way|(?:undo|reverse) (?:that|the|this)(?: last)? tab (?:switch|change))"#)
     private static let sameWay = WholePhrase(#"(?:(?:keep going|continue|carry on|one more time) (?:in (?:the same|that) direction|(?:the same|that) way)|(?:one more|another one) (?:just )?like (?:this|that))"#)

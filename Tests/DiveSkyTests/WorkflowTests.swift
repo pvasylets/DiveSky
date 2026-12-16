@@ -364,3 +364,13 @@ import Testing
     #expect(draft.hear("Leave the post as a draft and switch to the next tab") == .command("switch to the next tab"))
     #expect(!draft.active && draft.text == "Sample.")
 }
+
+@Test func vagueTargetsNeverBecomeAppOrControlNames() {
+    for phrase in ["Open that other one", "Go there instead", "Tap on the other one"] {
+        guard case .clarify = IntentRouter.route(phrase) else { Issue.record("Guessed a target"); continue }
+    }
+    #expect(IntentRouter.route("Click the second one") == .choose(2))
+    #expect(IntentRouter.route("Select the whole thing") == .direct([.shortcut(.selectAll)]))
+    #expect(IntentRouter.route("Scroll right down to the bottom") == .direct([.navigate(.bottom)]))
+    #expect(IntentRouter.route("How would I open a fresh tab?") == .plan)
+}
