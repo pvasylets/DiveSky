@@ -28,6 +28,8 @@ A later disposable-window check used a button and search field with the same lab
 
 In Opera Air, a page search on a public GitHub release put the requested term in the Find bar. In the disposable editor, requesting a second search while the same field stayed focused left the original term intact. The command stopped because there was no focus change.
 
+The [Practice exercise](../CONTRIBUTING.md#practice-without-an-account) was run manually. Stopping an ordinal choice left the review count at zero. Some early confirmations failed during app activation. After a rebuild with more specific activation errors, four confirmations selected the requested item. Resetting the window title during a pending review blocked the click. The intermittent activation failure remains unresolved.
+
 After compiling the phrase rules once in `271f475`, the same 1,000-command benchmark measured a routing median of 0.026 ms and p95 of 0.038 ms. This includes neither model inference nor app response.
 
 ## Earlier preview

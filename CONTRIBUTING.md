@@ -29,6 +29,8 @@ Choose **Practice** in DiveSky (refresh the app list if needed), then click **Re
 | `Click the button Review draft then type ShouldNeverAppear` | The title changes to `Draft review 1`. The second step stops and both fields keep their values. |
 | `Click Reset` | The original title returns, both fields clear and the draft regains focus. |
 
+To test a clarification, run `Click Review` again, then `the second one`. Check the proposed name against the second item. Stop once and confirm the counter is still zero. Repeat both commands and choose **Allow once**. The counter should increase by exactly one.
+
 If you rebuild Practice, quit the running copy first and select the new process in DiveSky. CI builds the example with `./script/practice.sh --build-only`. The six interactions above are manual checks.
 
 ## Check a change

@@ -3,6 +3,7 @@ import Foundation
 public enum Route: Equatable, Sendable {
     case direct([Action])
     case followUp(Action)
+    case choose(Int)
     case clarify(String)
     case plan
     case stop
@@ -20,6 +21,8 @@ public enum IntentRouter {
     private static let typing = expression(#"^(?:type|напечатай|введи|вставь текст)\s+"#)
     private static let pageQuery = expression(#"^(?:find (?:on (?:this|the) page|in this window)|найди (?:на (?:этой )?странице|в (?:этом )?окне))\s*[:：]?\s+"#)
     private static let pageSuffix = expression(#"^find\s+(.+)\s+on (?:the|this) page$"#)
+    private static let ordinal = WholePhrase(#"(?:(?:choose|pick|выбери|выбираю) )?(?:the )?([a-zа-яё]+)(?: one| option| вариант)?"#)
+    private static let numbered = WholePhrase(#"(?:option|number|номер|вариант) ([0-9]{1,3})"#)
     private static let ask = Route.clarify("Please specify one unambiguous action and its target.")
 
     /// Composition requests supply a brief. They never authorize a click,
@@ -39,6 +42,9 @@ public enum IntentRouter {
             return .direct(moves)
         }
         if isDraft(rest) || CommandParser.explicitQuestion(rest) { return .plan }
+        // An ordinal is a reply to the displayed list, never a global control ID.
+        let reply = CommandParser.canonical(removing(suffix, from: removing(prefix, from: rest)))
+        if let position = choice(reply) { return .choose(position) }
         var activeBundle = bundle
         var result: [Action] = []
         var context = previous
@@ -135,6 +141,21 @@ public enum IntentRouter {
             return String(term.dropFirst().dropLast())
         }
         return term
+    }
+
+    private static func choice(_ words: String) -> Int? {
+        if let value = numbered.capture(words) { return Int(value) }
+        guard let word = ordinal.capture(words) else { return nil }
+        switch word {
+        case "first", "первый", "первую", "первое", "первая": return 1
+        case "second", "второй", "вторую", "второе", "вторая": return 2
+        case "third", "третий", "третью", "третье", "третья": return 3
+        case "fourth", "четвёртый", "четвёртую", "четвёртое", "четвёртая",
+             "четвертый", "четвертую", "четвертое", "четвертая": return 4
+        case "fifth", "пятый", "пятую", "пятое", "пятая": return 5
+        case "sixth", "шестой", "шестую", "шестое", "шестая": return 6
+        default: return nil
+        }
     }
 
     private static func reference(_ words: String) -> Bool? {

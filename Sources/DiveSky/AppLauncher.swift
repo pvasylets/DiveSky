@@ -24,18 +24,22 @@ enum AppLauncher {
         if foreground == app.id { return }
         let console = ProcessInfo.processInfo.processIdentifier
         guard canActivate(foreground: foreground, origin: origin, console: console, target: app.id) else {
-            throw DesktopError.foreground
+            throw DesktopError.unsupported("The active app changed before switching to the target. Run the command again.")
         }
         if foreground == console { NSApp.yieldActivation(to: instance) }
-        guard instance.activate(options: []) else { throw DesktopError.foreground }
+        guard instance.activate(options: []) else {
+            throw DesktopError.unsupported("macOS declined activation. Bring the target to the front and retry.")
+        }
         for _ in 0..<30 {
             try Task.checkCancellation()
             let current = NSWorkspace.shared.frontmostApplication?.processIdentifier
             if current == app.id { return }
-            if let current, current != foreground { throw DesktopError.foreground }
+            if let current, current != foreground {
+                throw DesktopError.unsupported("Another app became active during the switch. No further input was sent.")
+            }
             try await Task.sleep(for: .milliseconds(25))
         }
-        throw DesktopError.foreground
+        throw DesktopError.unsupported("Timed out waiting for the target to become active. Bring it to the front and retry.")
     }
 
     static func open(_ name: String) async throws -> DesktopApp {

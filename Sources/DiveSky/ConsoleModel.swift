@@ -90,12 +90,13 @@ final class ConsoleModel {
     @ObservationIgnored private var voiceFinishTime: ContinuousClock.Instant?
     @ObservationIgnored private var queued: Queued?
 
-    @ObservationIgnored private var recent: (target: DesktopApp, time: ContinuousClock.Instant, step: FollowUp)?
+    @ObservationIgnored private var recent: CommandContext?
 
     private struct Queued {
         var query: String
         var direct: [Action]?
         var followUp = false
+        var choice: Control?
         var spokenAt: ContinuousClock.Instant?
         var submitted: ContinuousClock.Instant = .now
     }
@@ -116,6 +117,7 @@ final class ConsoleModel {
         guard candidate != target else { return }
         if busy || voiceSession { stop() }
         recent = nil
+        setStatus("")
         target = candidate
         controls = []
         screenText = nil
@@ -257,22 +259,30 @@ final class ConsoleModel {
 
     private func submit(_ query: String, spokenAt: ContinuousClock.Instant? = nil) {
         let submitted = ContinuousClock.now
-        let previous = recent.flatMap {
-            $0.target == target && ContinuousClock.now - $0.time < .seconds(30) ? $0.step : nil
-        }
-        let route = IntentRouter.route(query, bundle: target?.bundle, previous: previous, spoken: spokenAt != nil)
+        let context = recent.flatMap { $0.valid(for: target?.id, at: submitted) ? $0 : nil }
+        let route = IntentRouter.route(query, bundle: target?.bundle, previous: context?.navigation, spoken: spokenAt != nil)
         switch route {
         case .stop: stop()
-        case .clarify(let message):
-            recent = nil
-            queued = nil
-            currentRun?.cancel()
-            respond(false)
-            setStatus(message, error: true)
+        case .choose(let position):
+            guard let control = context?.choice(position) else {
+                clarify("No current match at that position. Ask for the control by name.")
+                return
+            }
+            enqueue(Queued(query: query, direct: [.press("#\(control.id)")], followUp: true,
+                           choice: control, spokenAt: spokenAt, submitted: submitted))
+        case .clarify(let message): clarify(message)
         case .direct(let actions): enqueue(Queued(query: query, direct: actions, spokenAt: spokenAt, submitted: submitted))
         case .followUp(let action): enqueue(Queued(query: query, direct: [action], followUp: true, spokenAt: spokenAt, submitted: submitted))
         case .plan: enqueue(Queued(query: query, spokenAt: spokenAt, submitted: submitted))
         }
+    }
+
+    private func clarify(_ message: String) {
+        recent = nil
+        queued = nil
+        currentRun?.cancel()
+        respond(false)
+        setStatus(message, error: true)
     }
 
     func inspect() { enqueue(Queued(query: "Show controls", direct: [.inspect])) }
@@ -300,6 +310,7 @@ final class ConsoleModel {
 
     func clearActivity() {
         recent = nil
+        setStatus("")
         controls = []
         records = []
         transcript = ""
@@ -367,6 +378,14 @@ final class ConsoleModel {
                     }
                     try await executePlan(command.query, on: selected, startTime: startTime, spokenAt: command.spokenAt)
                 }
+            } catch DesktopError.ambiguous(let matches) where command.direct?.count == 1 && matches.count <= 6 {
+                guard !Task.isCancelled, let selected, target == selected else { return }
+                let context = CommandContext(.choices(matches), pid: selected.id)
+                guard let prompt = context.prompt else { return }
+                recent = context
+                append("Waiting for a choice", "\(matches.count) controls matched in \(selected.name). No click was sent.")
+                setStatus(prompt)
+                reveal?()
             } catch is CancellationError {
                 append("Stopped", "Pending actions were cancelled.")
                 setStatus("Stopped.")
@@ -418,11 +437,12 @@ final class ConsoleModel {
             append("Search", status)
             setStatus(status)
         } dispatch: { action, from in
-            try await execute(action, on: app, planned: false, inputGuard: inputGuard, activationOrigin: from)
+            try await execute(action, on: app, planned: false, inputGuard: inputGuard, activationOrigin: from,
+                              choice: command.choice)
             markFirstAction(startTime, spokenAt: command.spokenAt)
         }
         if let step = remaining.last.flatMap(FollowUp.init) {
-            recent = (app, .now, step)
+            recent = CommandContext(.navigation(step), pid: app.id)
         }
         switch observation {
         case .changed(let delay):
@@ -478,7 +498,7 @@ final class ConsoleModel {
 
     private func execute(_ action: Action, on app: DesktopApp, planned: Bool,
                          frame: WindowReader.Frame? = nil, title: String? = nil,
-                         inputGuard: InputGuard, activationOrigin: pid_t? = nil) async throws {
+                         inputGuard: InputGuard, activationOrigin: pid_t? = nil, choice: Control? = nil) async throws {
         switch action {
         case .inspect:
             let snapshot = try await desktop.inspect(app)
@@ -529,7 +549,8 @@ final class ConsoleModel {
         }
         var guardAtDispatch = inputGuard
         var origin = activationOrigin
-        if partialMatch || ActionReview.needsApproval(action, planned: planned) {
+        if let choice, control != choice { throw DesktopError.stale }
+        if choice != nil || partialMatch || ActionReview.needsApproval(action, planned: planned) {
             let preview = frame.map { NSImage(cgImage: $0.image, size: .zero) }
             let item = Pending(action: action, control: control, target: app, preview: preview)
             setStatus(partialMatch ? "Only part of this label matched. Check the full name." : "Review the proposed action.")

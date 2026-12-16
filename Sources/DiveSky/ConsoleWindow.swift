@@ -16,6 +16,7 @@ struct ConsoleWindow: View {
     @State private var showSettings = false
     @FocusState private var commandFocused: Bool
     private let accent = Color(red: 0.80, green: 0.69, blue: 0.49)
+    private let actionTint = Color(red: 0.53, green: 0.36, blue: 0.10)
 
     var body: some View {
         VStack(spacing: 0) {
@@ -38,7 +39,7 @@ struct ConsoleWindow: View {
                             HStack {
                                 Button("Cancel") { model.respond(false, to: request.id) }
                                 Spacer()
-                                Button("Send once") { model.respond(true, to: request.id) }.buttonStyle(.glassProminent).tint(accent)
+                                Button("Send once") { model.respond(true, to: request.id) }.buttonStyle(.glassProminent).tint(actionTint)
                             }
                         }.padding(14).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
                     }
@@ -154,7 +155,7 @@ struct ConsoleWindow: View {
                     Label(model.busy ? "Steer" : "Run", systemImage: "arrow.right")
                 }
                 .buttonStyle(.glassProminent)
-                .tint(accent)
+                .tint(actionTint)
                 .keyboardShortcut(.return, modifiers: [.command])
                 .disabled(model.input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
@@ -347,7 +348,7 @@ struct ConsoleWindow: View {
                 Spacer()
                 Button("Allow once") { model.respond(true, to: item.id) }
                     .buttonStyle(.glassProminent)
-                    .tint(accent)
+                    .tint(actionTint)
             }
         }
         .padding(14)

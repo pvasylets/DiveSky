@@ -46,6 +46,8 @@ Type these phrases first. In a voice session, add “Computer” or “Комп�
 | “Прочитай экран” · “Click text Continue” | Runs local OCR. Clicking requires one complete matching text region. |
 | “Open TextEdit then new document then type Hello from DiveSky” | Creates an empty document and inserts the literal text after “type”. |
 
+When a single click request matches two to six controls, DiveSky shows a numbered list. Say “the second one” or “вторую” within 30 seconds. Review the full label and target app before selecting **Allow once**. The number refers to the displayed list, separate from control IDs like `#12`.
+
 A sequence can contain up to 12 steps. Use “then” or “затем” between steps. Open a website separately and check the loaded tab before the next request. “Again” and “обратно” use up to 30 seconds of recent navigation context. Clicking and typing cannot be repeated by reference. Change the console size with **⌥⌘1** and **⌥⌘2**.
 
 ## Choose a model for other requests
