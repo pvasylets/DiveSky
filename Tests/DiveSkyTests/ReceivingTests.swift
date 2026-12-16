@@ -38,6 +38,10 @@ import Testing
         try #require(received, "Missing receiving state for \(label)")
     }
     try await verify("launch") { app.isActive && matches(kAXFocusedWindowAttribute, kAXTitleAttribute, "DiveSky Practice") }
+    try await verify("editable launch focus") {
+        matches(kAXFocusedUIElementAttribute, kAXRoleAttribute, "AXTextArea") ||
+        matches(kAXFocusedUIElementAttribute, kAXRoleAttribute, "AXTextField")
+    }
     func run(_ phrase: String, cancel: Bool = false) async throws {
         try #require(app.isActive && console.target == target && !console.busy)
         console.input = phrase
@@ -53,6 +57,11 @@ import Testing
             try await Task.sleep(for: .milliseconds(10))
         }
         try #require(!console.busy && console.pending == nil)
+        if console.isError {
+            let category = [DesktopError.window, .focus, .stale, .foreground, .intervened, .permission]
+                .firstIndex { $0.localizedDescription == console.status }
+            print("Practice action rejected, category", category ?? -1)
+        }
         if cancel { try #require(reviewed) }
     }
     for i in 1...5 {
@@ -141,6 +150,11 @@ import Testing
                 try await Task.sleep(for: .milliseconds(10))
             }
             try #require(!console.busy)
+            if console.isError {
+                let category = [DesktopError.window, .focus, .stale, .foreground, .intervened, .permission]
+                    .firstIndex { $0.localizedDescription == console.status }
+                print("Chrome action rejected, category", category ?? -1)
+            }
             try await waitForTitle(marker)
             print("Chrome marker", marker, "observed after", start.duration(to: .now))
         }
