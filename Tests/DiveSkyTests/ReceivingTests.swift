@@ -217,6 +217,7 @@ private func navigationFixture() throws -> URL {
             if console.isError {
                 let category = [DesktopError.window, .focus, .stale, .foreground, .intervened, .permission]
                     .firstIndex { $0.localizedDescription == console.status }
+                try diagnoseHit(target.id)
                 print("Browser action rejected, category", category ?? -1,
                       "covered", console.status.hasPrefix("The scrolling area is covered"))
             }
@@ -301,7 +302,10 @@ private func navigationFixture() throws -> URL {
         switch phrase {
         case "Start dictation": try #require(console.draft?.active == true)
         case "Replace Friday with Monday": try #require(console.draft?.text == "The gate opens Monday.")
-        case "Insert draft": try #require(console.draft == nil && contains(sentence))
+        case "Insert draft":
+            while .now < deadline && !contains(sentence) { try await Task.sleep(for: .milliseconds(30)) }
+            try await checkDocument()
+            try #require(console.draft == nil && contains(sentence))
         case "Undo":
             while .now < deadline && !contains("") { try await Task.sleep(for: .milliseconds(30)) }
             try #require(contains(""))
@@ -310,4 +314,33 @@ private func navigationFixture() throws -> URL {
     }
     try #require(approvals == 1)
     print("Verified TextEdit sequence", i)
+}
+
+/// Report only AX status and identity comparisons for the synthetic page.
+private func diagnoseHit(_ pid: pid_t) throws {
+    let root = AXUIElementCreateApplication(pid)
+    var raw: CFTypeRef?
+    guard AXUIElementCopyAttributeValue(root, kAXFocusedWindowAttribute as CFString, &raw) == .success,
+          let raw, CFGetTypeID(raw) == AXUIElementGetTypeID() else { return }
+    let window = raw as! AXUIElement
+    let frame = try AXGeometry.frame(window)
+    var hit: AXUIElement?
+    let status = AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(frame.midX),
+        Float(frame.minY + frame.height * 0.72), &hit)
+    print("System hit result", status.rawValue)
+    guard let hit else { return }
+    var owner: CFTypeRef?
+    let result = AXUIElementCopyAttributeValue(hit, kAXWindowAttribute as CFString, &owner)
+    var process: pid_t = 0
+    AXUIElementGetPid(hit, &process)
+    print("Same process", process == pid, "window result", result.rawValue, "same owner", owner.map { CFEqual($0, window) } == true)
+    var current = hit
+    for _ in 0..<32 {
+        if CFEqual(current, window) { print("Confirmed ancestor"); return }
+        var parent: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(current, kAXParentAttribute as CFString, &parent) == .success,
+              let parent, CFGetTypeID(parent) == AXUIElementGetTypeID() else { break }
+        current = parent as! AXUIElement
+    }
+    print("No confirmed ancestor")
 }
