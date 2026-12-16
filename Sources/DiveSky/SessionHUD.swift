@@ -3,7 +3,7 @@ import SwiftUI
 
 @MainActor
 final class SessionHUD {
-    private var window: NSPanel?
+    private(set) var window: NSPanel?
 
     private var delay: Task<Void, Never>?
 
@@ -13,6 +13,11 @@ final class SessionHUD {
         guard window == nil else { return }
         let panel = create(model: model)
         panel.contentView?.layoutSubtreeIfNeeded()
+        // Resolve SwiftUI text and symbol resources before the first call.
+        // This offscreen view is never attached to a visible window.
+        let preview = ThinkingIndicator(request: ModelRequest(provider: .apple, image: false), suppressMotion: true)
+        let host = NSHostingView(rootView: preview.frame(width: 290, height: 62))
+        host.layoutSubtreeIfNeeded()
     }
 
     func update(model: ConsoleModel) {

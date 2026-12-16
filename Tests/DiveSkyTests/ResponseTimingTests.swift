@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import SwiftUI
 import DiveSkyCore
@@ -111,4 +112,38 @@ import Testing
         guard case .action(.press("#2")) = step else { Issue.record("Wrong target at \(i)"); continue }
     }
     print("Ollama", model, "n", samples.count, "warm complete step p95 ms", try #require(Timing.percentile(0.95, samples)))
+}
+
+/// Check AppKit ordering separately from offscreen draw and compositor delay.
+/// No real provider, window capture, microphone or keyboard input.
+@Test(.enabled(if: ProcessInfo.processInfo.environment["DIVESKY_TIME_PANEL"] == "1"))
+@MainActor func timePanelOrdering() async throws {
+    _ = NSApplication.shared
+    try #require(!NSScreen.screens.isEmpty)
+    let console = ConsoleModel()
+    let hud = SessionHUD()
+    let start = ContinuousClock.now
+    hud.prepare(model: console)
+    let panel = try #require(hud.window)
+    defer { panel.orderOut(nil) }
+    print("Panel setup ms", Timing.milliseconds(start.duration(to: .now)))
+    #expect(panel.styleMask.contains(.nonactivatingPanel))
+    #expect(!panel.isVisible)
+    console.sessionChanged = { [weak console, weak hud] in
+        if let console { hud?.update(model: console) }
+    }
+    var samples = [Double]()
+    for index in 0..<32 {
+        let request = ModelRequest(provider: PlannerBackend.allCases[index % 4], image: index.isMultiple(of: 3))
+        let began = ContinuousClock.now
+        try await console.settings.planner.activity.during(request) {
+            panel.displayIfNeeded()
+            samples.append(Timing.milliseconds(began.duration(to: .now)))
+            #expect(panel.isVisible && !panel.isKeyWindow)
+            #expect(console.thinking == request)
+        }
+        #expect(!panel.isVisible && console.thinking == nil)
+    }
+    print("Panel ordering n", samples.count, "first ms", try #require(samples.first),
+          "p95 ms", try #require(Timing.percentile(0.95, samples)), "max ms", try #require(samples.max()))
 }
