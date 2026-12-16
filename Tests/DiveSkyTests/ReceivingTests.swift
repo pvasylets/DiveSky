@@ -173,18 +173,20 @@ private func navigationFixture() throws -> URL {
     <p>Isolated navigation practice</p>
     <script>
     let keys=0;
-    requestAnimationFrame(()=>requestAnimationFrame(()=>{document.title="Trial Ready"}));
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{document.title="Trial Ready!"}));
     addEventListener("scroll",()=>{
-      document.title=scrollY>0?"Trial Moved":"Trial Home";
+      document.title=scrollY>0?"Trial Moving":"Trial Home!";
       if(scrollY>0)setTimeout(()=>{
+        const before=document.body.offsetHeight;
         const section=document.createElement("section");
         section.textContent="Additional local items";
         document.body.append(section);
-        document.body.style.height=(document.body.offsetHeight+400)+"px";
+        document.body.style.height=(before+400)+"px";
+        if(scrollY>0 && section.isConnected && document.body.offsetHeight>before)document.title="Trial Moved!";
       },80);
     });
     addEventListener("keydown",event=>{
-      if(event.key==="ArrowRight"){event.preventDefault();document.title="Trial Key "+(++keys)}
+      if(event.key==="ArrowRight"){event.preventDefault();document.title="Trial Key "+(++keys)+"!"}
     });
     </script>
     """.write(to: page, atomically: true, encoding: .utf8)
@@ -205,7 +207,7 @@ private func navigationFixture() throws -> URL {
         }
         throw DesktopError.unsupported("Missing synthetic title marker: " + prefix)
     }
-    try await waitForTitle("Trial Ready", timeout: 15)
+    try await waitForTitle("Trial Ready!", timeout: 15)
     // The title can precede the document and its AX hit-test tree.
     try await Task.sleep(for: .milliseconds(500))
     for i in 1...5 {
@@ -235,9 +237,9 @@ private func navigationFixture() throws -> URL {
                 print("Browser action rejected, category", category ?? -1,
                       "covered", console.status.hasPrefix("The scrolling area is covered"))
             }
-            try await waitForTitle(marker)
+            try await waitForTitle(marker + "!")
             print(target.bundle, "marker", marker, "observed after", start.duration(to: .now))
-            if marker == "Trial Moved" { try await Task.sleep(for: .milliseconds(150)) }
+
         }
     }
 }
