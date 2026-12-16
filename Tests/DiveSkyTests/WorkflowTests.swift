@@ -414,3 +414,19 @@ import Testing
     #expect(IntentRouter.route("Launch Finder for me, thanks.") == .direct([.open("Finder")]))
     #expect(IntentRouter.route("Zoom in a little bit, please.") == .direct([.shortcut(.zoomIn)]))
 }
+
+@Test func spokenEditsAndLocalModifiersRespectMode() {
+    var draft = Dictation(editor: UUID())
+    #expect(draft.hear("First sentence. Second sentence.") == .updated)
+    #expect(draft.hear("Delete my last sentence.") == .updated)
+    #expect(draft.text == "First sentence.")
+    #expect(draft.hear("literal Delete my last sentence.") == .updated)
+    #expect(draft.text.hasSuffix("Delete my last sentence."))
+    #expect(IntentRouter.route("Please paste right here.") == .direct([.shortcut(.paste)]))
+    #expect(IntentRouter.route("Can you select everything on the page?") == .direct([.shortcut(.selectAll)]))
+    #expect(IntentRouter.route("Zoom in just a little bit.") == .direct([.shortcut(.zoomIn)]))
+    guard case .clarify = IntentRouter.route("Press the same one again.") else {
+        Issue.record("Repetition requires a safe reference")
+        return
+    }
+}

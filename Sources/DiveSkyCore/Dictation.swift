@@ -75,7 +75,8 @@ public struct Dictation: Equatable, Sendable {
             guard let prior = undo.popLast() else { return .problem("Nothing to undo in this draft.") }
             text = prior
             return .updated
-        case "delete the last sentence", "delete last sentence", "remove the last sentence":
+        case "delete the last sentence", "delete last sentence", "remove the last sentence",
+             "delete my last sentence", "remove my last sentence":
             guard let sentence = Self.lastSentence(text) else { return .unchanged }
             return change(to: String(text[..<sentence.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines))
         case "keep the original 1st sentence", "actually keep the original 1st sentence", "actually, keep the original 1st sentence", "keep the original first sentence", "actually keep the original first sentence", "actually, keep the original first sentence",

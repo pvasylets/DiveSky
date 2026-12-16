@@ -34,7 +34,7 @@ public enum IntentRouter {
     }
 
     private static let correction = WholePhrase(#"(?:(?:sorry|oops|actually|no|wait),? )?(?:(?:i meant(?: to say)?|make that|i mean) (.+?)|use (.+?) instead)"#)
-    private static let unresolvedTarget = WholePhrase(#"(?:(?:click|tap|press|choose|select|open|launch|show|go to|switch to|take me back to) (?:on )?(?:the )?(?:(?:whichever|whatever|either)(?: .+)?|(?:some |any |this |that |the )?one (?:of|i|we|you|that|at|near|above|below|under|by|beside|from|on|in|to) .+|(?:other|same|different) (?:one|tab|window|app|button|link|result|match|option|item)(?: as before| from before)?|that one))"#)
+    private static let unresolvedTarget = WholePhrase(#"(?:(?:click|tap|press|choose|select|open|launch|show|go to|switch to|take me back to) (?:on )?(?:the )?(?:(?:whichever|whatever|either)(?: .+)?|(?:some |any |this |that |the )?one (?:of|i|we|you|that|at|near|above|below|under|by|beside|from|on|in|to) .+|(?:other|same|different) (?:one|tab|window|app|button|link|result|match|option|item)(?: as before| from before| again)?|that one))"#)
     private static let startRunning = WholePhrase(#"(?i)get (safari|chrome|google chrome|opera air|finder|notes|textedit|calendar|maps|mail|spotify) up and running"#)
     private static let vagueReference = WholePhrase(#"(?:(?:open(?: up)?|launch|start|show|go to|click|tap|press|select|choose|switch to) (?:on )?(?:that |this |the |either |another )?(?:other |same |previous |next )?one(?: on (?:the )?(?:left|right)| from before)?|(?:go|take me|switch) there(?: instead)?)"#)
     private static let clickChoice = WholePhrase(#"(?:click|tap|press)(?: on)? (?:the )?((?:first|second|third|fourth|fifth|sixth) (?:one|match|option|result|item))"#)
