@@ -11,8 +11,10 @@ enum EditorPolicy {
     static func expectedValue(before: String, caret: Int?, inserting text: String) -> String? {
         if isEmpty(before) { return text }
         guard let caret, (0...before.utf16.count).contains(caret),
-              let range = Range(NSRange(location: caret, length: 0), in: before) else { return nil }
-        return before.replacingCharacters(in: range, with: text)
+              let position = before.utf16.index(before.utf16.startIndex, offsetBy: caret, limitedBy: before.utf16.endIndex),
+              let index = String.Index(position, within: before),
+              index.utf16Offset(in: before) == caret else { return nil }
+        return before.replacingCharacters(in: index..<index, with: text)
     }
 
     static func composer(_ name: String) -> Bool {
