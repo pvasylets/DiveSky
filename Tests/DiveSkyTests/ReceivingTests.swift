@@ -124,6 +124,7 @@ import Testing
     try #require(NSRunningApplication.runningApplications(withBundleIdentifier: "com.google.Chrome").isEmpty)
     let page = try navigationFixture()
     let directory = page.deletingLastPathComponent()
+    let other = try navigationFixture()
     let process = Process()
     process.executableURL = chrome.appendingPathComponent("Contents/MacOS/Google Chrome")
     process.standardOutput = FileHandle.nullDevice
@@ -131,7 +132,7 @@ import Testing
     process.arguments = ["--user-data-dir=" + directory.appendingPathComponent("profile").path,
         "--no-first-run", "--use-mock-keychain", "--no-default-browser-check", "--disable-background-networking", "--disable-sync",
         "--disable-component-update", "--host-resolver-rules=MAP * ~NOTFOUND", "--force-renderer-accessibility",
-        page.absoluteString]
+        page.absoluteString, other.absoluteString]
     try process.run()
     defer { if process.isRunning { process.terminate() } }
     let startupDeadline = ContinuousClock.now + .seconds(15)
@@ -168,11 +169,20 @@ private func navigationFixture() throws -> URL {
     let page = directory.appendingPathComponent("trial.html")
     try """
     <!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
-    <title>Trial Ready</title><style>body{height:9000px}</style>
+    <title>Trial Loading</title><style>body{height:9000px}</style>
     <p>Isolated navigation practice</p>
     <script>
     let keys=0;
-    addEventListener("scroll",()=>{document.title=scrollY>0?"Trial Moved":"Trial Home"});
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{document.title="Trial Ready"}));
+    addEventListener("scroll",()=>{
+      document.title=scrollY>0?"Trial Moved":"Trial Home";
+      if(scrollY>0)setTimeout(()=>{
+        const section=document.createElement("section");
+        section.textContent="Additional local items";
+        document.body.append(section);
+        document.body.style.height=(document.body.offsetHeight+400)+"px";
+      },80);
+    });
     addEventListener("keydown",event=>{
       if(event.key==="ArrowRight"){event.preventDefault();document.title="Trial Key "+(++keys)}
     });
@@ -199,10 +209,14 @@ private func navigationFixture() throws -> URL {
     // The title can precede the document and its AX hit-test tree.
     try await Task.sleep(for: .milliseconds(500))
     for i in 1...5 {
-        for (command, marker) in [("Scroll down 400 pixels", "Trial Moved"), ("Go to the top", "Trial Home"),
+        var steps = [("Scroll down 400 pixels", "Trial Moved"), ("Go to the top", "Trial Home"),
                                   ("Press right arrow", "Trial Key \(3*i-2)"),
                                   ("Press right arrow", "Trial Key \(3*i-1)"),
-                                  ("Press right arrow", "Trial Key \(3*i)")] {
+                                  ("Press right arrow", "Trial Key \(3*i)")]
+        if target.bundle == "com.google.Chrome" {
+            steps += [("Next tab", "Trial Ready"), ("Previous tab", "Trial Key \(3*i)")]
+        }
+        for (command, marker) in steps {
             try await waitForTitle("Trial ")
             try #require(app.isActive && console.target == target)
             let start = ContinuousClock.now
@@ -223,6 +237,7 @@ private func navigationFixture() throws -> URL {
             }
             try await waitForTitle(marker)
             print(target.bundle, "marker", marker, "observed after", start.duration(to: .now))
+            if marker == "Trial Moved" { try await Task.sleep(for: .milliseconds(150)) }
         }
     }
 }
